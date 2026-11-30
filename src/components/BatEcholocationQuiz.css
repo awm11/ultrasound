@@ -232,58 +232,12 @@
   font-weight: 650;
 }
 
-.batQuiz__answerRow {
-  display: flex;
-  min-width: 0;
-  gap: 8px;
-}
 
-.batQuiz__answerRow.has-unit-entry {
-  align-items: stretch;
-}
 
-.batQuiz__writeAnswerBox {
-  position: relative;
-  min-width: 0;
-  flex: 1;
-  min-height: 104px;
-  overflow: hidden;
-  border: 2px solid #9dacbd;
-  border-radius: 12px;
-  background-color: #ffffff;
-  background-image: linear-gradient(#e5e9ee 1px, transparent 1px),
-    linear-gradient(90deg, #e5e9ee 1px, transparent 1px);
-  background-size: 28px 28px;
-  touch-action: none;
-  cursor: crosshair;
-}
 
-.batQuiz__writeAnswerBox--number {
-  flex: 1 1 auto;
-}
 
-.batQuiz__writeAnswerBox--unit {
-  flex: 0 0 clamp(124px, 34%, 158px);
-  min-width: 124px;
-}
 
-.batQuiz__writePrompt {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 14px 18px;
-  pointer-events: none;
-  text-align: center;
-}
 
-.batQuiz__writePrompt {
-  color: #667789 !important;
-  font-size: 18px;
-  font-weight: 650;
-}
 
 .batQuiz__answerInput {
   width: 100%;
@@ -302,77 +256,158 @@
   touch-action: auto;
 }
 
-.batQuiz__answerInput--number {
-  flex: 1 1 auto;
-  width: auto;
-}
 
-.batQuiz__answerInput--unit {
-  flex: 0 0 clamp(104px, 30%, 132px);
-  width: clamp(104px, 30%, 132px);
-  text-align: center;
-}
 
 .batQuiz__answerInput::placeholder {
   color: rgba(255, 255, 255, 0.68);
 }
 
-.batQuiz__answerInkCanvas {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  width: 100%;
-  height: 100%;
-  border-radius: 12px;
-  pointer-events: none;
+
+
+
+/* Typed answer panel (as in christmas-momentum): number + keypad | unit + unit keys,
+   then feedback, then one row of actions. */
+.batQuiz__answerGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
 }
 
-.batQuiz__recognitionReadout {
+.batQuiz__numCol,
+.batQuiz__unitCol {
   display: flex;
-  align-items: baseline;
-  gap: 8px;
-  min-height: 48px;
-  margin-top: 10px;
-  padding: 10px 14px;
-  border: 1px solid #48627c;
-  border-radius: 11px;
-  background: #172333;
-  font-size: 14px;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
 }
 
-.batQuiz__recognitionReadout strong {
+.batQuiz__colLabel {
+  color: rgba(255, 255, 255, 0.72) !important;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.batQuiz__typeInput {
+  height: 54px;
+  min-height: 0;
+  text-align: right;
+  font-size: 26px;
+  font-variant-numeric: tabular-nums;
+}
+
+.batQuiz__unitBox {
+  height: 54px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12px;
+  border: 2px solid #6b839c;
+  border-radius: 12px;
+  background: var(--bat-panel-mid);
   font-size: 24px;
-  line-height: 1;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: text;
+}
+
+.batQuiz__unitBox.is-empty {
+  color: rgba(255, 255, 255, 0.5) !important;
+  font-size: 16px;
+  font-weight: 600;
 }
 
 .batQuiz__keypad {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  width: 88%;
-  gap: 4px;
-  margin: 8px auto 0;
+  gap: 5px;
 }
 
-.batQuiz .batQuiz__keypadKey.is-unit {
-  border-color: #0e7490;
+.batQuiz__unitKeys {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.batQuiz__keypadKey.is-back {
+  grid-row: span 2;
+}
+
+.batQuiz__keypadKey.is-zero {
+  grid-column: span 3;
+}
+
+.batQuiz__unitKey {
+  min-height: 42px;
+  padding: 3px 6px;
+  border: 1px solid #0e7490;
+  border-radius: 8px;
   background: #0c3a4d;
+  color: #ffffff;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
 }
 
-.batQuiz .batQuiz__keypadKey.is-action {
+.batQuiz__unitKey:active {
+  background: #11506a;
+}
+
+.batQuiz__unitKey.is-action {
+  border-color: #55728f;
+  background: #172333;
+}
+
+.batQuiz__unitKey.is-back {
   grid-column: span 2;
 }
 
+.batQuiz__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.batQuiz__actions .batQuiz__answerClearButton {
+  flex: 0 0 auto;
+}
+
+.batQuiz__actions .batQuiz__stuckButton {
+  flex: 1 1 170px;
+  width: auto;
+  margin: 0;
+}
+
+.batQuiz__actions .batQuiz__check {
+  flex: 1 1 160px;
+  width: auto;
+  margin: 0;
+}
+
+@media (max-width: 520px) {
+  .batQuiz__answerGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+
 .batQuiz__keypadKey {
-  min-height: 30px;
+  min-height: 42px;
   padding: 3px 6px;
   border: 1px solid #55728f;
   border-radius: 8px;
   background: #172333;
   color: #ffffff;
   font: inherit;
-  font-size: 15px;
+  font-size: 17px;
   font-weight: 750;
   cursor: pointer;
+  touch-action: manipulation;
 }
 
 .batQuiz__keypadKey.is-action {
@@ -383,15 +418,7 @@
   background: #20364d;
 }
 
-.batQuiz__answerModeRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-top: 9px;
-}
 
-.batQuiz__answerModeButton,
 .batQuiz__answerClearButton {
   min-height: 42px;
   padding: 8px 14px;
@@ -402,15 +429,15 @@
   cursor: pointer;
 }
 
-.batQuiz__answerModeButton {
-  border: 1px solid #55728f;
-  background: #172333;
-}
 
 .batQuiz__answerClearButton {
-  margin-left: auto;
-  border: 1px solid #445a72;
+  border: 2px solid #f87171;
   background: transparent;
+  color: #fca5a5 !important;
+}
+
+.batQuiz__answerClearButton:hover:not(:disabled) {
+  background: rgba(248, 113, 113, 0.12);
 }
 
 .batQuiz__answerClearButton:disabled {
@@ -418,20 +445,7 @@
   opacity: 0.35;
 }
 
-.batQuiz__inkStatus {
-  min-height: 20px;
-  margin-top: 5px;
-  padding-left: 2px;
-  color: rgba(255, 255, 255, 0.72) !important;
-  font-size: 12px;
-  line-height: 1.35;
-  opacity: 0;
-  transition: opacity 120ms ease;
-}
 
-.batQuiz__inkStatus.is-visible {
-  opacity: 1;
-}
 
 .batQuiz__unit {
   min-width: 64px;
@@ -447,8 +461,7 @@
 }
 
 .batQuiz__answerInput:focus,
-.batQuiz__writeAnswerBox:focus-within,
-.batQuiz__writeAnswerBox:focus {
+.batQuiz__unitBox:focus {
   border-color: #78dff1;
 }
 
@@ -471,13 +484,7 @@
   background: #103728;
 }
 
-.batQuiz__answerPanel.has-correct-feedback .batQuiz__inkStatus {
-  display: none;
-}
 
-.batQuiz__answerPanel.has-correct-feedback .batQuiz__check {
-  margin-top: 8px;
-}
 
 .batQuiz__feedback--wrong {
   border-color: #d9a13a;
@@ -645,7 +652,8 @@
 
 .batQuiz__answerInput:focus,
 .batQuiz__keypadKey:focus-visible,
-.batQuiz__answerModeButton:focus-visible,
+.batQuiz__unitKey:focus-visible,
+.batQuiz__unitBox:focus-visible,
 .batQuiz__answerClearButton:focus-visible,
 .batQuiz__workClear:focus-visible,
 .batQuiz__button:focus-visible,
@@ -872,8 +880,7 @@
     animation: none;
   }
 
-  .batQuiz__dot,
-  .batQuiz__inkStatus {
+  .batQuiz__dot {
     transition: none;
   }
 

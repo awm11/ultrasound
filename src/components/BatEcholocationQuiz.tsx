@@ -8,14 +8,6 @@ import {
 } from "react";
 import "./BatEcholocationQuiz.css";
 import {
-  recogniseNumberWithOnnx,
-  warmOnnxDigitRecognizer,
-} from "./onnxDigitRecognizer";
-import {
-  recogniseUnitWithOnnx,
-  warmOnnxUnitRecognizer,
-} from "./onnxUnitRecognizer";
-import {
   WORKING_HELP_LEFT_SPACE,
   WORKING_HELP_TOTAL_WIDTH,
   copyAnswerSheet,
@@ -109,8 +101,6 @@ const WORKING_HELP = [
 // Every question asks for a unit: nothing is filled in for the student.
 const UNIT_REQUIRED_FROM_INDEX = 0;
 
-const RECOGNISABLE_UNITS = ["m", "cm", "mm", "km", "s", "ms", "m/s"];
-
 const UNIT_FACTORS = {
   distance: {
     m: 1,
@@ -155,8 +145,9 @@ const UNIT_FACTORS = {
   },
 };
 
+// Case-sensitive, so a capital M (mega) is not the same as m (metres or milli).
 function normalizeUnit(unit) {
-  return unit.toLowerCase().replace(/μ/g, "µ").replace(/\./g, "");
+  return unit.replace(/μ/g, "µ").replace(/\./g, "");
 }
 
 const SPEED_IN_AIR = 340;
@@ -307,9 +298,12 @@ let SESSION_CACHE = null;
 const HELP_DELAY_MS = 10000;
 const WRONG_NUMBER_FEEDBACK = "The unit is right, but the number is wrong.";
 
-const KEYPAD_UNIT_KEYS = ["m", "s", "/"];
-// Number keys on the left, unit keys down the right-hand column.
-const KEYPAD_KEYS = ["1", "2", "3", "m", "4", "5", "6", "s", "7", "8", "9", "/", ".", "0", "backspace"];
+// Number keypad, 4 columns: 1-9 and 0 on the left, ⌫ (two rows tall), − and . down the right.
+const KEYPAD_KEYS = ["1", "2", "3", "backspace", "4", "5", "6", "7", "8", "9", "-", "0", "."];
+// Unit keys, mixed up so they don't spell out the answer. "M" is a distractor (units are case-sensitive).
+const UNIT_KEYS = ["m", "s", "c", "/", "k", "M", "backspace"];
+const UNIT_KEY_SET = new Set(UNIT_KEYS.filter((key) => key !== "backspace"));
+const MAX_UNIT_LENGTH = 5;
 
 function getSession() {
   if (!SESSION_CACHE) {
@@ -324,16 +318,11 @@ function getSession() {
       activeReward: null,
       seenRewards: [],
       drawings: QUESTIONS.map(() => []),
-      answerInkStrokes: QUESTIONS.map(() => []),
-      unitInkStrokes: QUESTIONS.map(() => []),
-      recognisedAnswers: QUESTIONS.map(() => ""),
-      recognisedUnits: QUESTIONS.map(() => ""),
       autoShowBatPictures: true,
       wrongAttempts: QUESTIONS.map(() => 0),
       workingHelpShown: QUESTIONS.map(() => false),
       attempted: QUESTIONS.map(() => false),
       workingSize: null,
-      answerEntryMode: "write",
     };
     // Pick up where the student left off after a refresh or closed window.
     Object.assign(SESSION_CACHE, loadSavedSession(QUESTIONS.length) || {});
@@ -344,8 +333,6 @@ function getSession() {
   SESSION_CACHE.wrongAttempts ??= QUESTIONS.map(() => 0);
   SESSION_CACHE.workingHelpShown ??= QUESTIONS.map(() => false);
   SESSION_CACHE.units ??= QUESTIONS.map(() => "");
-  SESSION_CACHE.unitInkStrokes ??= QUESTIONS.map(() => []);
-  SESSION_CACHE.recognisedUnits ??= QUESTIONS.map(() => "");
 
   return SESSION_CACHE;
 }
@@ -395,21 +382,6 @@ function BatEcholocationQuizSession({ onFinish, onRewardChange, onRestart }) {
   const [feedback, setFeedback] = useState({ type: "", text: "" });
   const [swapped, setSwapped] = useState(session.swapped);
   const [activeReward, setActiveReward] = useState(session.activeReward);
-  const [answerInkMessage, setAnswerInkMessage] = useState("");
-  // Typing vs handwriting is the student's choice and carries over to every question.
-  const [answerEntryMode, setAnswerEntryMode] = useState(() =>
-    session.answerEntryMode === "type" ? "type" : "write"
-  );
-
-  useEffect(() => {
-    session.answerEntryMode = answerEntryMode;
-  }, [answerEntryMode, session]);
-  const [recognisedAnswers, setRecognisedAnswers] = useState(() => [
-    ...session.recognisedAnswers,
-  ]);
-  const [recognisedUnits, setRecognisedUnits] = useState(() => [
-    ...session.recognisedUnits,
-  ]);
   const [autoShowBatPictures, setAutoShowBatPictures] = useState(
     session.autoShowBatPictures
   );
@@ -440,23 +412,6 @@ function BatEcholocationQuizSession({ onFinish, onRewardChange, onRestart }) {
   const workSideRef = useRef(null);
   const swapButtonRef = useRef(null);
   const answerInputRef = useRef(null);
-  const answerInkSurfaceRef = useRef(null);
-  const answerInkCanvasRef = useRef(null);
-  const answerInkStrokesRef = useRef(session.answerInkStrokes);
-  const answerInkActiveStrokeRef = useRef(null);
-  const answerInkPointerIdRef = useRef(null);
-  const answerInkErasingRef = useRef(false);
-  const answerInkTimerRef = useRef(null);
-  const nativeHandwritingRecognizerRef = useRef(null);
-  const answerRecognitionRequestRef = useRef(0);
-  const unitInkSurfaceRef = useRef(null);
-  const unitInkCanvasRef = useRef(null);
-  const unitInkStrokesRef = useRef(session.unitInkStrokes);
-  const unitInkActiveStrokeRef = useRef(null);
-  const unitInkPointerIdRef = useRef(null);
-  const unitInkErasingRef = useRef(false);
-  const unitInkTimerRef = useRef(null);
-  const unitRecognitionRequestRef = useRef(0);
 
   const currentQuestion = QUESTIONS[currentIndex];
   const answerUnitRequired = currentIndex >= UNIT_REQUIRED_FROM_INDEX;
@@ -482,14 +437,6 @@ function BatEcholocationQuizSession({ onFinish, onRewardChange, onRestart }) {
   useEffect(() => {
     session.correct = correct;
   }, [correct, session]);
-
-  useEffect(() => {
-    session.recognisedAnswers = recognisedAnswers;
-  }, [recognisedAnswers, session]);
-
-  useEffect(() => {
-    session.recognisedUnits = recognisedUnits;
-  }, [recognisedUnits, session]);
 
   useEffect(() => {
     session.swapped = swapped;
@@ -553,13 +500,10 @@ function BatEcholocationQuizSession({ onFinish, onRewardChange, onRestart }) {
     attempted,
     wrongAttempts,
     workingHelpShown,
-    recognisedAnswers,
-    recognisedUnits,
     currentIndex,
     swapped,
     autoShowBatPictures,
     activeReward,
-    answerEntryMode,
     scheduleSave,
   ]);
 
@@ -719,220 +663,15 @@ function BatEcholocationQuizSession({ onFinish, onRewardChange, onRestart }) {
     }
   }, [activeReward, currentIndex, resizeCanvas]);
 
-  const redrawAnswerInk = useCallback(() => {
-    const surface = answerInkSurfaceRef.current;
-    const canvas = answerInkCanvasRef.current;
-    if (!surface || !canvas) return;
-
-    const rect = surface.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const width = Math.round(rect.width * dpr);
-    const height = Math.round(rect.height * dpr);
-
-    if (canvas.width !== width || canvas.height !== height) {
-      canvas.width = width;
-      canvas.height = height;
-    }
-
-    const ctx = canvas.getContext("2d");
-    ctx.save();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.restore();
-
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.strokeStyle = "#111827";
-    ctx.fillStyle = "#111827";
-    ctx.lineWidth = 3.4;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-
-    const strokes = answerInkStrokesRef.current[currentIndexRef.current] || [];
-
-    strokes.forEach((stroke) => {
-      if (!stroke.points.length) return;
-
-      if (stroke.points.length === 1) {
-        const point = stroke.points[0];
-        ctx.beginPath();
-        ctx.arc(point.x, point.y, 1.8, 0, Math.PI * 2);
-        ctx.fill();
-        return;
-      }
-
-      ctx.beginPath();
-      ctx.moveTo(stroke.points[0].x, stroke.points[0].y);
-      for (let i = 1; i < stroke.points.length; i += 1) {
-        ctx.lineTo(stroke.points[i].x, stroke.points[i].y);
-      }
-      ctx.stroke();
-    });
-  }, []);
-
-  const redrawUnitInk = useCallback(() => {
-    const surface = unitInkSurfaceRef.current;
-    const canvas = unitInkCanvasRef.current;
-    if (!surface || !canvas) return;
-
-    const rect = surface.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const width = Math.round(rect.width * dpr);
-    const height = Math.round(rect.height * dpr);
-    if (canvas.width !== width || canvas.height !== height) {
-      canvas.width = width;
-      canvas.height = height;
-    }
-
-    const context = canvas.getContext("2d");
-    context.save();
-    context.setTransform(1, 0, 0, 1, 0, 0);
-    context.clearRect(0, 0, canvas.width, canvas.height);
-    context.restore();
-    context.setTransform(dpr, 0, 0, dpr, 0, 0);
-    context.strokeStyle = "#111827";
-    context.fillStyle = "#111827";
-    context.lineWidth = 3.4;
-    context.lineCap = "round";
-    context.lineJoin = "round";
-
-    const strokes = unitInkStrokesRef.current[currentIndexRef.current] || [];
-    strokes.forEach((stroke) => {
-      if (!stroke.points.length) return;
-      if (stroke.points.length === 1) {
-        const point = stroke.points[0];
-        context.beginPath();
-        context.arc(point.x, point.y, 1.8, 0, Math.PI * 2);
-        context.fill();
-        return;
-      }
-      context.beginPath();
-      context.moveTo(stroke.points[0].x, stroke.points[0].y);
-      for (let index = 1; index < stroke.points.length; index += 1) {
-        context.lineTo(stroke.points[index].x, stroke.points[index].y);
-      }
-      context.stroke();
-    });
-  }, []);
-
-  const clearAnswerInk = useCallback(() => {
-    if (answerInkTimerRef.current) {
-      window.clearTimeout(answerInkTimerRef.current);
-      answerInkTimerRef.current = null;
-    }
-    answerRecognitionRequestRef.current += 1;
-    answerInkStrokesRef.current[currentIndexRef.current] = [];
-    session.answerInkStrokes = answerInkStrokesRef.current;
-    answerInkActiveStrokeRef.current = null;
-    answerInkPointerIdRef.current = null;
-    answerInkErasingRef.current = false;
-    redrawAnswerInk();
-  }, [redrawAnswerInk, session]);
-
-  const clearUnitInk = useCallback(() => {
-    if (unitInkTimerRef.current) {
-      window.clearTimeout(unitInkTimerRef.current);
-      unitInkTimerRef.current = null;
-    }
-    unitRecognitionRequestRef.current += 1;
-    unitInkStrokesRef.current[currentIndexRef.current] = [];
-    session.unitInkStrokes = unitInkStrokesRef.current;
-    unitInkActiveStrokeRef.current = null;
-    unitInkPointerIdRef.current = null;
-    unitInkErasingRef.current = false;
-    redrawUnitInk();
-  }, [redrawUnitInk, session]);
-
   useEffect(() => {
     if (helpScrollAnimationRef.current) {
       window.cancelAnimationFrame(helpScrollAnimationRef.current);
       helpScrollAnimationRef.current = null;
     }
-    if (answerInkTimerRef.current) {
-      window.clearTimeout(answerInkTimerRef.current);
-      answerInkTimerRef.current = null;
-    }
-    answerInkActiveStrokeRef.current = null;
-    answerInkPointerIdRef.current = null;
-    answerInkErasingRef.current = false;
-    if (unitInkTimerRef.current) {
-      window.clearTimeout(unitInkTimerRef.current);
-      unitInkTimerRef.current = null;
-    }
-    unitInkActiveStrokeRef.current = null;
-    unitInkPointerIdRef.current = null;
-    unitInkErasingRef.current = false;
-    setAnswerInkMessage("");
-    window.requestAnimationFrame(redrawAnswerInk);
-    window.requestAnimationFrame(redrawUnitInk);
-  }, [currentIndex, redrawAnswerInk, redrawUnitInk]);
-
-  useEffect(() => {
-    if (answerEntryMode !== "write") return undefined;
-
-    const surface = answerInkSurfaceRef.current;
-    const unitSurface = unitInkSurfaceRef.current;
-    if (!surface) return undefined;
-
-    window.requestAnimationFrame(redrawAnswerInk);
-    window.requestAnimationFrame(redrawUnitInk);
-
-    if (typeof ResizeObserver === "undefined") return undefined;
-    const observer = new ResizeObserver(() => {
-      redrawAnswerInk();
-      redrawUnitInk();
-    });
-    observer.observe(surface);
-    if (unitSurface) observer.observe(unitSurface);
-    return () => observer.disconnect();
-  }, [answerEntryMode, answerUnitRequired, redrawAnswerInk, redrawUnitInk]);
-
-  useEffect(() => {
-    // Load the local digit model in the background so the first handwritten
-    // answer can be recognised without a noticeable model-startup pause.
-    void warmOnnxDigitRecognizer();
-    void warmOnnxUnitRecognizer();
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    async function prepareNativeHandwritingRecognition() {
-      if (!("createHandwritingRecognizer" in navigator)) return;
-      if (typeof window.HandwritingStroke !== "function") return;
-
-      try {
-        const recognizer = await navigator.createHandwritingRecognizer({
-          languages: ["en"],
-        });
-
-        if (cancelled) {
-          recognizer.finish?.();
-          return;
-        }
-
-        nativeHandwritingRecognizerRef.current = recognizer;
-      } catch {
-        // The local ONNX recognizer and Type answer remain available.
-      }
-    }
-
-    prepareNativeHandwritingRecognition();
-
-    return () => {
-      cancelled = true;
-      nativeHandwritingRecognizerRef.current?.finish?.();
-      nativeHandwritingRecognizerRef.current = null;
-    };
-  }, []);
+  }, [currentIndex]);
 
   useEffect(
     () => () => {
-      if (answerInkTimerRef.current) window.clearTimeout(answerInkTimerRef.current);
-      if (unitInkTimerRef.current) window.clearTimeout(unitInkTimerRef.current);
       if (helpScrollAnimationRef.current) {
         window.cancelAnimationFrame(helpScrollAnimationRef.current);
       }
@@ -1002,9 +741,8 @@ function BatEcholocationQuizSession({ onFinish, onRewardChange, onRestart }) {
   const setCurrentUnitValue = useCallback(
     (value) => {
       const normalized = String(value ?? "")
-        .toLowerCase()
         .replace(/\s+/g, "")
-        .slice(0, 3);
+        .slice(0, MAX_UNIT_LENGTH);
       setUnits((previous) => {
         const next = [...previous];
         next[currentIndex] = normalized;
@@ -1025,117 +763,84 @@ function BatEcholocationQuizSession({ onFinish, onRewardChange, onRestart }) {
     [currentIndex]
   );
 
-  const handleTypeAnswer = () => {
-    if (answerInkTimerRef.current) {
-      window.clearTimeout(answerInkTimerRef.current);
-      answerInkTimerRef.current = null;
-    }
-    if (unitInkTimerRef.current) {
-      window.clearTimeout(unitInkTimerRef.current);
-      unitInkTimerRef.current = null;
-    }
-    setAnswerEntryMode("type");
-    window.requestAnimationFrame(() => answerInputRef.current?.focus());
-  };
-
+  // Number keypad: digits, a decimal point, and a minus key that switches the sign at the front.
   const handleKeypadPress = (key) => {
-    const current = answers[currentIndex].replace(",", ".");
-    // Keep the number and the unit apart so keys go to the right part.
-    const [, numberPart = "", unitPart = ""] = current.match(/^([\d.]*)\s*(.*)$/) || [];
+    const current = String(answers[currentIndex] ?? "").replace(",", ".").replace(/−/g, "-");
 
     if (key === "backspace") {
-      setCurrentAnswerValue(current.slice(0, -1).trimEnd());
+      setCurrentAnswerValue(current.slice(0, -1));
       return;
     }
 
-    if (key === "clear") {
-      setCurrentAnswerValue("");
+    if (key === "-") {
+      setCurrentAnswerValue(current.startsWith("-") ? current.slice(1) : `-${current}`);
       return;
     }
-
-    if (KEYPAD_UNIT_KEYS.includes(key)) {
-      if (!numberPart || unitPart.length >= 3) return;
-      setCurrentAnswerValue(unitPart ? `${current}${key}` : `${numberPart} ${key}`);
-      return;
-    }
-
-    // Digits and the decimal point only go into the number, before any unit.
-    if (unitPart) return;
 
     if (key === ".") {
-      if (numberPart.includes(".")) return;
-      setCurrentAnswerValue(numberPart ? `${numberPart}.` : "0.");
+      if (current.includes(".")) return;
+      setCurrentAnswerValue(current && current !== "-" ? `${current}.` : `${current}0.`);
       return;
     }
 
     if (!/^\d$/.test(key)) return;
+    if (current.replace(/\D/g, "").length >= 5) return;
 
-    const digits = numberPart.replace(/\D/g, "");
-    if (digits.length >= 5) return;
-
-    setCurrentAnswerValue(numberPart === "0" ? key : `${numberPart}${key}`);
+    setCurrentAnswerValue(
+      current === "0" ? key : current === "-0" ? `-${key}` : `${current}${key}`
+    );
   };
 
-  const handleWriteAnswer = () => {
-    answerInputRef.current?.blur();
-    const recognised = recognisedAnswers[currentIndex];
-    if (recognised) setCurrentAnswerValue(recognised);
-    const recognisedUnit = recognisedUnits[currentIndex];
-    if (recognisedUnit) setCurrentUnitValue(recognisedUnit);
-    setAnswerEntryMode("write");
-    window.requestAnimationFrame(() => {
-      redrawAnswerInk();
-      redrawUnitInk();
-    });
+  const handleUnitPress = (key) => {
+    const current = String(units[currentIndex] ?? "").replace(/\s+/g, "");
+    if (key === "backspace") {
+      setCurrentUnitValue(current.slice(0, -1));
+      return;
+    }
+    if (current.length >= MAX_UNIT_LENGTH) return;
+    setCurrentUnitValue(`${current}${key}`);
+  };
+
+  // Units can also be typed on a keyboard while the unit box is focused.
+  const handleUnitKeyDown = (event) => {
+    const key = event.key === "M" ? "M" : event.key.toLowerCase();
+    if (key.length === 1 && UNIT_KEY_SET.has(key)) {
+      handleUnitPress(key);
+      event.preventDefault();
+    } else if (event.key === "Backspace") {
+      handleUnitPress("backspace");
+      event.preventDefault();
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      event.currentTarget.closest("form")?.requestSubmit();
+    }
   };
 
   const handleClearAnswer = () => {
-    clearAnswerInk();
-    clearUnitInk();
-    setRecognisedAnswers((previous) => {
-      const next = [...previous];
-      next[currentIndex] = "";
-      return next;
-    });
-    setRecognisedUnits((previous) => {
-      const next = [...previous];
-      next[currentIndex] = "";
-      return next;
-    });
     setCurrentAnswerValue("");
     setCurrentUnitValue("");
-    setAnswerInkMessage("");
   };
 
   const handleCheckAnswer = async (event) => {
     event.preventDefault();
 
-    let rawNumber = answers[currentIndex].trim();
-    let rawUnit = answerUnitRequired ? units[currentIndex].trim() : "";
+    const rawNumber = String(answers[currentIndex] ?? "").trim().replace(/−/g, "-");
+    const rawUnit = answerUnitRequired ? String(units[currentIndex] ?? "").trim() : "";
 
-    // In handwriting mode, use the complete visible ink. Recognition never
-    // erases or replaces the learner's writing; it only updates the reading
-    // shown underneath the box.
-    const currentInk = answerInkStrokesRef.current[currentIndex] || [];
-    if (answerEntryMode === "write" && currentInk.length) {
-      const recognisedNow = await recogniseAnswerInk();
-      if (recognisedNow) rawNumber = recognisedNow;
-      else rawNumber = recognisedAnswers[currentIndex].trim();
+    if (!rawNumber) {
+      setFeedback({ type: "wrong", text: "Type your number first." });
+      return;
     }
 
-    const currentUnitInk = unitInkStrokesRef.current[currentIndex] || [];
-    if (answerEntryMode === "write" && answerUnitRequired && currentUnitInk.length) {
-      const recognisedUnitNow = await recogniseUnitInk();
-      if (recognisedUnitNow) rawUnit = recognisedUnitNow;
-      else rawUnit = recognisedUnits[currentIndex].trim();
+    if (rawNumber.startsWith("-") && Number(rawNumber.slice(1)) !== 0) {
+      setFeedback({
+        type: "wrong",
+        text: "Check the sign: distances, times and speeds here can't be negative.",
+      });
+      return;
     }
 
-    const answerText =
-      answerEntryMode === "type"
-        ? rawNumber
-        : answerUnitRequired
-          ? `${rawNumber} ${rawUnit}`
-          : rawNumber;
+    const answerText = answerUnitRequired ? `${rawNumber} ${rawUnit}` : rawNumber;
 
     const parsedAnswer = parseAnswerQuantity(
       answerText,
@@ -1149,9 +854,7 @@ function BatEcholocationQuizSession({ onFinish, onRewardChange, onRestart }) {
           ? "What's the unit?"
           : parsedAnswer.error === "wrong-unit"
             ? parsedAnswer.message
-            : answerEntryMode === "write"
-              ? "I couldn't read a valid answer yet. Rewrite either box, or use Type answer."
-              : "Enter a valid number and unit first.";
+            : "That doesn't look like a number.";
       setFeedback({
         type: "wrong",
         text: errorText,
@@ -1318,540 +1021,6 @@ function BatEcholocationQuizSession({ onFinish, onRewardChange, onRestart }) {
   const isEraserEvent = (event) =>
     event.pointerType === "pen" && (event.button === 5 || (event.buttons & 32) === 32);
 
-  const isAnswerWritingPointer = (event) =>
-    event.pointerType === "pen" ||
-    event.pointerType === "touch" ||
-    (event.pointerType === "mouse" && event.button === 0);
-
-  const getAnswerInkPoint = (event, strokeStartTime = performance.now()) => {
-    const surface = answerInkSurfaceRef.current;
-    const rect = surface.getBoundingClientRect();
-    return {
-      x: Math.max(0, Math.min(rect.width, event.clientX - rect.left)),
-      y: Math.max(0, Math.min(rect.height, event.clientY - rect.top)),
-      t: Math.max(0, performance.now() - strokeStartTime),
-    };
-  };
-
-  const normalizeRecognisedNumber = (value) => {
-    const cleaned = String(value ?? "")
-      .trim()
-      .replace(/\s+/g, "")
-      .replace(/,/g, ".");
-
-    if (/^\d{1,4}(?:\.\d{1,2})?$/.test(cleaned)) return cleaned;
-
-    const match = cleaned.match(/\d{1,4}(?:\.\d{1,2})?/);
-    return match ? match[0] : "";
-  };
-
-  const normalizeRecognisedUnit = (value) => {
-    const cleaned = String(value ?? "")
-      .trim()
-      .toLowerCase()
-      .replace(/\s+/g, "")
-      .replace(/[^a-z/]/g, "");
-    return RECOGNISABLE_UNITS.includes(cleaned) ? cleaned : "";
-  };
-
-  const recogniseWithDeviceHandwriting = async (
-    strokes,
-    question,
-    recognitionKind
-  ) => {
-    const recognizer = nativeHandwritingRecognizerRef.current;
-    if (!recognizer || typeof window.HandwritingStroke !== "function") return "";
-
-    const firstPointerType = strokes.find((stroke) => stroke.pointerType)?.pointerType;
-    const inputType =
-      firstPointerType === "pen"
-        ? "stylus"
-        : ["touch", "mouse"].includes(firstPointerType)
-          ? firstPointerType
-          : undefined;
-
-    try {
-      const hints = recognitionKind === "unit"
-        ? {
-            recognitionType: "text",
-            alternatives: 8,
-            graphemeSet: ["m", "s", "c", "k", "/", "M", "S", "C", "K"],
-          }
-        : {
-            recognitionType: "number",
-            alternatives: 4,
-            graphemeSet: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "."],
-          };
-      if (inputType) hints.inputType = inputType;
-
-      const drawing = recognizer.startDrawing(hints);
-
-      strokes.forEach((stroke) => {
-        const nativeStroke = new window.HandwritingStroke();
-        stroke.points.forEach((point) => {
-          nativeStroke.addPoint({ x: point.x, y: point.y, t: point.t });
-        });
-        drawing.addStroke(nativeStroke);
-      });
-
-      const predictions = await drawing.getPrediction();
-      drawing.clear?.();
-
-      for (const prediction of predictions || []) {
-        const candidate = recognitionKind === "unit"
-          ? normalizeRecognisedUnit(prediction?.text)
-          : normalizeRecognisedNumber(prediction?.text);
-        if (candidate) return candidate;
-      }
-    } catch {
-      // Return no device result; the local ONNX result remains available.
-    }
-
-    return "";
-  };
-
-  const recogniseAnswerInk = async () => {
-    const surface = answerInkSurfaceRef.current;
-    const index = currentIndexRef.current;
-    const strokes = answerInkStrokesRef.current[index] || [];
-    if (!surface || !strokes.length) return recognisedAnswers[index] || "";
-
-    if (answerInkTimerRef.current) {
-      window.clearTimeout(answerInkTimerRef.current);
-      answerInkTimerRef.current = null;
-    }
-
-    const requestId = ++answerRecognitionRequestRef.current;
-    setAnswerInkMessage("Recognising…");
-    const question = QUESTIONS[index];
-
-    // Run the bundled neural-network recogniser locally in the browser. The
-    // handwriting never leaves the device. If its confidence is low, a browser/
-    // device handwriting recogniser can still supply a better reading where one
-    // is available. Type answer remains the guaranteed fallback.
-    const rect = surface.getBoundingClientRect();
-    const onnxResult = await recogniseNumberWithOnnx(
-      strokes,
-      rect.width,
-      rect.height
-    );
-    const numberText = normalizeRecognisedNumber(onnxResult.text);
-    let text = numberText;
-    let confident = Boolean(text && onnxResult.confident);
-
-    if (!confident) {
-      const deviceText = await recogniseWithDeviceHandwriting(
-        strokes,
-        question,
-        "number"
-      );
-      if (deviceText) {
-        text = deviceText;
-        confident = true;
-      }
-    }
-
-    if (requestId !== answerRecognitionRequestRef.current) return "";
-
-    if (text) {
-      setRecognisedAnswers((previous) => {
-        const next = [...previous];
-        next[index] = text;
-        return next;
-      });
-
-      setAnswers((previous) => {
-        const next = [...previous];
-        next[index] = text;
-        return next;
-      });
-
-      setChecked((previous) => {
-        const next = [...previous];
-        next[index] = false;
-        return next;
-      });
-
-      setCorrect((previous) => {
-        const next = [...previous];
-        next[index] = false;
-        return next;
-      });
-
-      setFeedback({ type: "", text: "" });
-      setAnswerInkMessage(
-        confident
-          ? ""
-          : "Check the recognised number before submitting."
-      );
-      return text;
-    }
-
-    setRecognisedAnswers((previous) => {
-      const next = [...previous];
-      next[index] = "";
-      return next;
-    });
-    setAnswers((previous) => {
-      const next = [...previous];
-      next[index] = "";
-      return next;
-    });
-    setAnswerInkMessage("I couldn't read that yet — clear and rewrite, or use Type answer.");
-    return "";
-  };
-
-  const recogniseUnitInk = async () => {
-    const surface = unitInkSurfaceRef.current;
-    const index = currentIndexRef.current;
-    const strokes = unitInkStrokesRef.current[index] || [];
-    if (!surface || !strokes.length) return recognisedUnits[index] || "";
-
-    if (unitInkTimerRef.current) {
-      window.clearTimeout(unitInkTimerRef.current);
-      unitInkTimerRef.current = null;
-    }
-
-    const requestId = ++unitRecognitionRequestRef.current;
-    setAnswerInkMessage("Recognising unit…");
-    const question = QUESTIONS[index];
-    const rect = surface.getBoundingClientRect();
-    const onnxResult = await recogniseUnitWithOnnx(strokes, rect.height);
-    let text = normalizeRecognisedUnit(onnxResult.text);
-    let confident = Boolean(text && onnxResult.confident);
-
-    if (!confident) {
-      const deviceText = await recogniseWithDeviceHandwriting(strokes, question, "unit");
-      if (deviceText) {
-        text = deviceText;
-        confident = true;
-      }
-    }
-
-    if (requestId !== unitRecognitionRequestRef.current) return "";
-
-    setRecognisedUnits((previous) => {
-      const next = [...previous];
-      next[index] = text;
-      return next;
-    });
-    setUnits((previous) => {
-      const next = [...previous];
-      next[index] = text;
-      return next;
-    });
-    setChecked((previous) => {
-      const next = [...previous];
-      next[index] = false;
-      return next;
-    });
-    setCorrect((previous) => {
-      const next = [...previous];
-      next[index] = false;
-      return next;
-    });
-    setFeedback({ type: "", text: "" });
-
-    if (text) {
-      setAnswerInkMessage(confident ? "" : "Check the recognised unit before submitting.");
-      return text;
-    }
-
-    setAnswerInkMessage(
-      `I couldn't read that unit — use ${RECOGNISABLE_UNITS.join(", ")}, or Type answer.`
-    );
-    return "";
-  };
-
-  const scheduleAnswerInkRecognition = () => {
-    if (answerInkTimerRef.current) window.clearTimeout(answerInkTimerRef.current);
-    answerInkTimerRef.current = window.setTimeout(() => {
-      answerInkTimerRef.current = null;
-      void recogniseAnswerInk();
-    }, 700);
-  };
-
-  const scheduleUnitInkRecognition = () => {
-    if (unitInkTimerRef.current) window.clearTimeout(unitInkTimerRef.current);
-    unitInkTimerRef.current = window.setTimeout(() => {
-      unitInkTimerRef.current = null;
-      void recogniseUnitInk();
-    }, 700);
-  };
-
-  const eraseAnswerInkAt = (point, radius = 18) => {
-    const index = currentIndexRef.current;
-    const strokes = answerInkStrokesRef.current[index] || [];
-    const nextStrokes = [];
-
-    strokes.forEach((stroke) => {
-      let survivingSegment = [];
-
-      const keepSegment = () => {
-        if (!survivingSegment.length) return;
-        nextStrokes.push({
-          ...stroke,
-          points: survivingSegment,
-        });
-        survivingSegment = [];
-      };
-
-      stroke.points.forEach((strokePoint) => {
-        const beneathEraser = Math.hypot(
-          strokePoint.x - point.x,
-          strokePoint.y - point.y
-        ) <= radius;
-
-        if (beneathEraser) keepSegment();
-        else survivingSegment.push(strokePoint);
-      });
-
-      keepSegment();
-    });
-
-    answerInkStrokesRef.current[index] = nextStrokes;
-    session.answerInkStrokes = answerInkStrokesRef.current;
-    redrawAnswerInk();
-    return nextStrokes.length > 0;
-  };
-
-  const handleAnswerInkPointerDownCapture = (event) => {
-    if (!isAnswerWritingPointer(event)) return;
-
-    event.preventDefault();
-    event.stopPropagation();
-
-    const surface = answerInkSurfaceRef.current;
-    if (!surface) return;
-
-    if (answerInkTimerRef.current) {
-      window.clearTimeout(answerInkTimerRef.current);
-      answerInkTimerRef.current = null;
-    }
-    answerRecognitionRequestRef.current += 1;
-
-    if (isEraserEvent(event)) {
-      surface.setPointerCapture(event.pointerId);
-      answerInkPointerIdRef.current = event.pointerId;
-      answerInkErasingRef.current = true;
-      answerInkActiveStrokeRef.current = null;
-      setRecognisedAnswers((previous) => {
-        const next = [...previous];
-        next[currentIndexRef.current] = "";
-        return next;
-      });
-      setCurrentAnswerValue("");
-      setAnswerInkMessage("Erasing…");
-      const eraserRadius = Math.max(18, Math.min(30, Math.max(event.width, event.height)));
-      eraseAnswerInkAt(getAnswerInkPoint(event), eraserRadius);
-      return;
-    }
-
-    const index = currentIndexRef.current;
-    const strokes = answerInkStrokesRef.current[index] || [];
-    if (!answerInkStrokesRef.current[index]) answerInkStrokesRef.current[index] = strokes;
-
-    setAnswerInkMessage(strokes.length ? "Updating recognition…" : "Writing…");
-
-    surface.setPointerCapture(event.pointerId);
-    answerInkPointerIdRef.current = event.pointerId;
-
-    const startTime = performance.now();
-    const stroke = {
-      pointerType: event.pointerType,
-      startTime,
-      points: [getAnswerInkPoint(event, startTime)],
-    };
-    answerInkActiveStrokeRef.current = stroke;
-    strokes.push(stroke);
-    session.answerInkStrokes = answerInkStrokesRef.current;
-    redrawAnswerInk();
-  };
-
-  const handleAnswerInkPointerMoveCapture = (event) => {
-    if (
-      answerInkPointerIdRef.current !== event.pointerId ||
-      !answerInkActiveStrokeRef.current
-    ) {
-      return;
-    }
-
-    event.preventDefault();
-    event.stopPropagation();
-
-    if (answerInkErasingRef.current) {
-      const eraserRadius = Math.max(18, Math.min(30, Math.max(event.width, event.height)));
-      eraseAnswerInkAt(getAnswerInkPoint(event), eraserRadius);
-      return;
-    }
-
-    const startTime = answerInkActiveStrokeRef.current.startTime;
-    const points = getCoalescedPointerSamples(event).map((sample) =>
-      getAnswerInkPoint(sample, startTime)
-    );
-    answerInkActiveStrokeRef.current.points.push(...points);
-    redrawAnswerInk();
-  };
-
-  const handleAnswerInkPointerEndCapture = (event) => {
-    if (answerInkPointerIdRef.current !== event.pointerId) {
-      return;
-    }
-
-    event.preventDefault();
-    event.stopPropagation();
-
-    const surface = answerInkSurfaceRef.current;
-    const wasErasing = answerInkErasingRef.current;
-    answerInkActiveStrokeRef.current = null;
-    answerInkPointerIdRef.current = null;
-    answerInkErasingRef.current = false;
-
-    if (surface?.hasPointerCapture(event.pointerId)) {
-      surface.releasePointerCapture(event.pointerId);
-    }
-    scheduleSave();
-
-    if (wasErasing) {
-      const strokesRemain = (answerInkStrokesRef.current[currentIndexRef.current] || []).length > 0;
-      if (strokesRemain) {
-        setAnswerInkMessage("Updating recognition…");
-        scheduleAnswerInkRecognition();
-      } else {
-        setAnswerInkMessage("Answer cleared");
-      }
-    } else {
-      scheduleAnswerInkRecognition();
-    }
-  };
-
-  const getUnitInkPoint = (event, strokeStartTime = performance.now()) => {
-    const surface = unitInkSurfaceRef.current;
-    const rect = surface.getBoundingClientRect();
-    return {
-      x: Math.max(0, Math.min(rect.width, event.clientX - rect.left)),
-      y: Math.max(0, Math.min(rect.height, event.clientY - rect.top)),
-      t: Math.max(0, performance.now() - strokeStartTime),
-    };
-  };
-
-  const eraseUnitInkAt = (point, radius = 18) => {
-    const index = currentIndexRef.current;
-    const strokes = unitInkStrokesRef.current[index] || [];
-    const nextStrokes = [];
-
-    strokes.forEach((stroke) => {
-      let survivingSegment = [];
-      const keepSegment = () => {
-        if (!survivingSegment.length) return;
-        nextStrokes.push({ ...stroke, points: survivingSegment });
-        survivingSegment = [];
-      };
-      stroke.points.forEach((strokePoint) => {
-        if (Math.hypot(strokePoint.x - point.x, strokePoint.y - point.y) <= radius) {
-          keepSegment();
-        } else {
-          survivingSegment.push(strokePoint);
-        }
-      });
-      keepSegment();
-    });
-
-    unitInkStrokesRef.current[index] = nextStrokes;
-    session.unitInkStrokes = unitInkStrokesRef.current;
-    redrawUnitInk();
-    return nextStrokes.length > 0;
-  };
-
-  const handleUnitInkPointerDownCapture = (event) => {
-    if (!isAnswerWritingPointer(event)) return;
-    event.preventDefault();
-    event.stopPropagation();
-
-    const surface = unitInkSurfaceRef.current;
-    if (!surface) return;
-    if (unitInkTimerRef.current) {
-      window.clearTimeout(unitInkTimerRef.current);
-      unitInkTimerRef.current = null;
-    }
-    unitRecognitionRequestRef.current += 1;
-
-    if (isEraserEvent(event)) {
-      surface.setPointerCapture(event.pointerId);
-      unitInkPointerIdRef.current = event.pointerId;
-      unitInkErasingRef.current = true;
-      unitInkActiveStrokeRef.current = null;
-      setRecognisedUnits((previous) => {
-        const next = [...previous];
-        next[currentIndexRef.current] = "";
-        return next;
-      });
-      setCurrentUnitValue("");
-      setAnswerInkMessage("Erasing unit…");
-      const radius = Math.max(18, Math.min(30, Math.max(event.width, event.height)));
-      eraseUnitInkAt(getUnitInkPoint(event), radius);
-      return;
-    }
-
-    const index = currentIndexRef.current;
-    const strokes = unitInkStrokesRef.current[index] || [];
-    if (!unitInkStrokesRef.current[index]) unitInkStrokesRef.current[index] = strokes;
-    setAnswerInkMessage(strokes.length ? "Updating unit…" : "Writing unit…");
-    surface.setPointerCapture(event.pointerId);
-    unitInkPointerIdRef.current = event.pointerId;
-    const startTime = performance.now();
-    const stroke = {
-      pointerType: event.pointerType,
-      startTime,
-      points: [getUnitInkPoint(event, startTime)],
-    };
-    unitInkActiveStrokeRef.current = stroke;
-    strokes.push(stroke);
-    session.unitInkStrokes = unitInkStrokesRef.current;
-    redrawUnitInk();
-  };
-
-  const handleUnitInkPointerMoveCapture = (event) => {
-    if (unitInkPointerIdRef.current !== event.pointerId) return;
-    event.preventDefault();
-    event.stopPropagation();
-
-    if (unitInkErasingRef.current) {
-      const radius = Math.max(18, Math.min(30, Math.max(event.width, event.height)));
-      eraseUnitInkAt(getUnitInkPoint(event), radius);
-      return;
-    }
-    if (!unitInkActiveStrokeRef.current) return;
-    const startTime = unitInkActiveStrokeRef.current.startTime;
-    const points = getCoalescedPointerSamples(event).map((sample) =>
-      getUnitInkPoint(sample, startTime)
-    );
-    unitInkActiveStrokeRef.current.points.push(...points);
-    redrawUnitInk();
-  };
-
-  const handleUnitInkPointerEndCapture = (event) => {
-    if (unitInkPointerIdRef.current !== event.pointerId) return;
-    event.preventDefault();
-    event.stopPropagation();
-    const surface = unitInkSurfaceRef.current;
-    const wasErasing = unitInkErasingRef.current;
-    unitInkActiveStrokeRef.current = null;
-    unitInkPointerIdRef.current = null;
-    unitInkErasingRef.current = false;
-    if (surface?.hasPointerCapture(event.pointerId)) surface.releasePointerCapture(event.pointerId);
-    scheduleSave();
-
-    const strokesRemain = (unitInkStrokesRef.current[currentIndexRef.current] || []).length > 0;
-    if (strokesRemain) {
-      setAnswerInkMessage(wasErasing ? "Updating unit…" : "Recognising unit…");
-      scheduleUnitInkRecognition();
-    } else {
-      setAnswerInkMessage("Unit cleared");
-    }
-  };
-
-  // Two fingers on the working area scroll the quiz instead of drawing.
   const touchPointsRef = useRef(new Map());
   const touchScrollRef = useRef(null);
   const activeStrokeInfoRef = useRef(null);
@@ -2021,11 +1190,8 @@ function BatEcholocationQuizSession({ onFinish, onRewardChange, onRestart }) {
     const number = String(answers[index] ?? "").trim();
     const unit = String(units[index] ?? "").trim();
     if (!number) return "";
-    if (index < UNIT_REQUIRED_FROM_INDEX) {
-      return /[a-z]/i.test(number) ? number : `${number} ${question.unit}`;
-    }
-    // Typed answers already include their unit; handwritten ones keep it separately.
-    return /[a-z]/i.test(number) ? number : `${number} ${unit}`.trim();
+    if (index < UNIT_REQUIRED_FROM_INDEX) return `${number} ${question.unit}`;
+    return `${number} ${unit}`.trim();
   };
 
   const handleCopyAnswers = async () => {
@@ -2102,10 +1268,6 @@ function BatEcholocationQuizSession({ onFinish, onRewardChange, onRestart }) {
 
   const reward = activeReward === null ? null : rewardPlan[activeReward];
   const isFinalReward = reward?.afterQuestion === QUESTIONS.length;
-  const currentAnswerInk = answerInkStrokesRef.current[currentIndex] || [];
-  const currentUnitInk = unitInkStrokesRef.current[currentIndex] || [];
-  const currentRecognisedAnswer = recognisedAnswers[currentIndex] || "";
-  const currentRecognisedUnit = recognisedUnits[currentIndex] || "";
 
   return (
     <div className="batQuiz">
@@ -2170,67 +1332,15 @@ function BatEcholocationQuizSession({ onFinish, onRewardChange, onRestart }) {
                   >
                     <div className="batQuiz__answerLabel">Your answer</div>
 
-                    <div
-                      className={`batQuiz__answerRow ${
-                        answerEntryMode === "write" && answerUnitRequired ? "has-unit-entry" : ""
-                      }`}
-                    >
-                      {answerEntryMode === "write" ? (
-                        <>
-                          <div
-                            ref={answerInkSurfaceRef}
-                            className={`batQuiz__writeAnswerBox batQuiz__writeAnswerBox--number ${
-                              currentAnswerInk.length ? "is-inking" : ""
-                            }`}
-                            role="textbox"
-                            aria-label={`Write your numerical answer${answerUnitRequired ? "" : ` in ${currentQuestion.unit}`} with a stylus`}
-                            onPointerDownCapture={handleAnswerInkPointerDownCapture}
-                            onPointerMoveCapture={handleAnswerInkPointerMoveCapture}
-                            onPointerUpCapture={handleAnswerInkPointerEndCapture}
-                            onPointerCancelCapture={handleAnswerInkPointerEndCapture}
-                          >
-                            {!currentAnswerInk.length ? (
-                              <div className="batQuiz__writePrompt">
-                                {answerUnitRequired ? "Number" : "Write your answer"}
-                              </div>
-                            ) : null}
-                            <canvas
-                              ref={answerInkCanvasRef}
-                              className="batQuiz__answerInkCanvas"
-                              aria-hidden="true"
-                            />
-                          </div>
-                          {answerUnitRequired ? (
-                            <div
-                              ref={unitInkSurfaceRef}
-                              className={`batQuiz__writeAnswerBox batQuiz__writeAnswerBox--unit ${
-                                currentUnitInk.length ? "is-inking" : ""
-                              }`}
-                              role="textbox"
-                              aria-label={`Write the unit. Recognised units are ${RECOGNISABLE_UNITS.join(", ")}`}
-                              onPointerDownCapture={handleUnitInkPointerDownCapture}
-                              onPointerMoveCapture={handleUnitInkPointerMoveCapture}
-                              onPointerUpCapture={handleUnitInkPointerEndCapture}
-                              onPointerCancelCapture={handleUnitInkPointerEndCapture}
-                            >
-                              {!currentUnitInk.length ? (
-                                <div className="batQuiz__writePrompt">Unit</div>
-                              ) : null}
-                              <canvas
-                                ref={unitInkCanvasRef}
-                                className="batQuiz__answerInkCanvas"
-                                aria-hidden="true"
-                              />
-                            </div>
-                          ) : (
-                            <div className="batQuiz__unit">{currentQuestion.unit}</div>
-                          )}
-                        </>
-                      ) : (
+                    <div className="batQuiz__answerGrid">
+                      <div className="batQuiz__numCol">
+                        <label className="batQuiz__colLabel" htmlFor="bat-quiz-answer">
+                          Number
+                        </label>
                         <input
                           ref={answerInputRef}
                           id="bat-quiz-answer"
-                          className="batQuiz__answerInput"
+                          className="batQuiz__answerInput batQuiz__typeInput"
                           type="text"
                           // The on-screen keypad has every key needed, so stop tablets
                           // opening their own keyboard. Physical keyboards still type.
@@ -2240,112 +1350,77 @@ function BatEcholocationQuizSession({ onFinish, onRewardChange, onRestart }) {
                           autoCapitalize="off"
                           autoCorrect="off"
                           spellCheck={false}
-                          placeholder={answerUnitRequired ? "Type number and unit" : "Type your answer"}
-                          aria-label={
-                            answerUnitRequired
-                              ? "Type your answer including the unit"
-                              : `Type your answer in ${currentQuestion.unit}`
-                          }
+                          placeholder="0"
                           value={answers[currentIndex]}
                           onChange={handleAnswerChange}
                         />
-                      )}
-                    </div>
-
-                    {answerEntryMode === "write" ? (
-                      <div className="batQuiz__recognitionReadout" aria-live="polite">
-                        <span>Recognised:</span>
-                        <strong>{currentRecognisedAnswer || "—"}</strong>
-                        <span>
-                          {answerUnitRequired
-                            ? currentRecognisedUnit || "—"
-                            : currentQuestion.unit}
-                        </span>
+                        <div className="batQuiz__keypad" aria-label="Number keypad">
+                          {KEYPAD_KEYS.map((key) => (
+                            <button
+                              key={key}
+                              type="button"
+                              className={`batQuiz__keypadKey${
+                                key === "backspace" ? " is-action is-back" : ""
+                              }${key === "0" ? " is-zero" : ""}`}
+                              aria-label={
+                                key === "backspace"
+                                  ? "Backspace"
+                                  : key === "."
+                                    ? "Decimal point"
+                                    : key === "-"
+                                      ? "Minus sign"
+                                      : key
+                              }
+                              onClick={() => handleKeypadPress(key)}
+                            >
+                              {key === "backspace" ? "⌫" : key === "-" ? "−" : key}
+                            </button>
+                          ))}
+                        </div>
                       </div>
-                    ) : null}
 
-                    {answerEntryMode === "type" ? (
-                      <div className="batQuiz__keypad" aria-label="Number and unit keypad">
-                        {KEYPAD_KEYS.map((key) => (
-                          <button
-                            key={key}
-                            type="button"
-                            className={`batQuiz__keypadKey ${
-                              key === "backspace" ? "is-action" : ""
-                            } ${KEYPAD_UNIT_KEYS.includes(key) ? "is-unit" : ""}`}
-                            aria-label={
-                              key === "backspace"
-                                ? "Backspace"
-                                : key === "."
-                                  ? "Decimal point"
-                                  : key === "/"
-                                    ? "Slash, for per"
-                                    : key === "m"
-                                      ? "m, metres or milli"
-                                      : key === "s"
-                                        ? "s, seconds"
+                      <div className="batQuiz__unitCol">
+                        <div className="batQuiz__colLabel" id="bat-quiz-unit-label">
+                          Unit
+                        </div>
+                        {answerUnitRequired ? (
+                          <>
+                            <div
+                              className={`batQuiz__unitBox ${units[currentIndex] ? "" : "is-empty"}`}
+                              tabIndex={0}
+                              role="textbox"
+                              aria-labelledby="bat-quiz-unit-label"
+                              aria-live="polite"
+                              onKeyDown={handleUnitKeyDown}
+                            >
+                              {units[currentIndex] || "unit"}
+                            </div>
+                            <div className="batQuiz__unitKeys" aria-label="Unit keys">
+                              {UNIT_KEYS.map((key) => (
+                                <button
+                                  key={key}
+                                  type="button"
+                                  className={`batQuiz__unitKey${
+                                    key === "backspace" ? " is-action is-back" : ""
+                                  }`}
+                                  aria-label={
+                                    key === "backspace"
+                                      ? "Delete last unit letter"
+                                      : key === "/"
+                                        ? "per (slash)"
                                         : key
-                            }
-                            onClick={() => handleKeypadPress(key)}
-                          >
-                            {key === "backspace" ? "⌫" : key}
-                          </button>
-                        ))}
+                                  }
+                                  onClick={() => handleUnitPress(key)}
+                                >
+                                  {key === "backspace" ? "⌫" : key}
+                                </button>
+                              ))}
+                            </div>
+                          </>
+                        ) : (
+                          <div className="batQuiz__unit">{currentQuestion.unit}</div>
+                        )}
                       </div>
-                    ) : null}
-
-                    <div className="batQuiz__answerModeRow">
-                      {answerEntryMode === "write" ? (
-                        <>
-                          <button
-                            type="button"
-                            className="batQuiz__answerModeButton"
-                            onClick={handleTypeAnswer}
-                          >
-                            Type answer
-                          </button>
-                          <button
-                            type="button"
-                            className="batQuiz__answerClearButton"
-                            onClick={handleClearAnswer}
-                            disabled={
-                              !answers[currentIndex] &&
-                              !units[currentIndex] &&
-                              !currentAnswerInk.length &&
-                              !currentUnitInk.length
-                            }
-                          >
-                            Clear
-                          </button>
-                        </>
-                      ) : (
-                        <>
-                          <button
-                            type="button"
-                            className="batQuiz__answerModeButton"
-                            onClick={handleWriteAnswer}
-                          >
-                            Write answer
-                          </button>
-                          <button
-                            type="button"
-                            className="batQuiz__answerClearButton"
-                            onClick={handleClearAnswer}
-                            disabled={!answers[currentIndex] && !units[currentIndex]}
-                          >
-                            Clear
-                          </button>
-                        </>
-                      )}
-                    </div>
-
-                    <div
-                      className={`batQuiz__inkStatus ${
-                        answerInkMessage ? "is-visible" : ""
-                      }`}
-                      aria-live="polite"
-                    >
-                      {answerInkMessage || " "}
                     </div>
 
                     {feedback.text ? (
@@ -2358,27 +1433,39 @@ function BatEcholocationQuizSession({ onFinish, onRewardChange, onRestart }) {
                       </div>
                     ) : null}
 
-                    {currentIndex < WORKING_HELP.length &&
-                    !correct[currentIndex] &&
-                    (helpReady || workingHelpShown[currentIndex]) ? (
+                    <div className="batQuiz__actions">
                       <button
                         type="button"
-                        className="batQuiz__stuckButton"
-                        style={{
-                          backgroundColor: "#4F46E5",
-                          borderColor: "#3730A3",
-                          color: "#FFFFFF",
-                        }}
-                        aria-pressed={workingHelpShown[currentIndex]}
-                        onClick={handleShowWorkingHelp}
+                        className="batQuiz__answerClearButton"
+                        onClick={handleClearAnswer}
+                        disabled={!answers[currentIndex] && !units[currentIndex]}
+                        aria-label="Clear your answer"
                       >
-                        Help me get started
+                        ✕ Clear
                       </button>
-                    ) : null}
 
-                    <button className="batQuiz__button batQuiz__button--cyan batQuiz__check" type="submit">
-                      Check answer
-                    </button>
+                      {currentIndex < WORKING_HELP.length &&
+                      !correct[currentIndex] &&
+                      (helpReady || workingHelpShown[currentIndex]) ? (
+                        <button
+                          type="button"
+                          className="batQuiz__stuckButton"
+                          style={{
+                            backgroundColor: "#4F46E5",
+                            borderColor: "#3730A3",
+                            color: "#FFFFFF",
+                          }}
+                          aria-pressed={workingHelpShown[currentIndex]}
+                          onClick={handleShowWorkingHelp}
+                        >
+                          Help me get started
+                        </button>
+                      ) : null}
+
+                      <button className="batQuiz__button batQuiz__button--cyan batQuiz__check" type="submit">
+                        Check answer
+                      </button>
+                    </div>
                   </form>
                 </section>
 
