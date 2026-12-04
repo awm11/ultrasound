@@ -2271,7 +2271,8 @@ return (
         grid-template-columns:minmax(0,1fr) auto;
         align-items:center;
         gap:24px;
-        margin-top:16px;
+        width:540px;
+        margin:16px auto 0;
         padding:14px 18px;
       }
 
@@ -2359,7 +2360,7 @@ return (
       .settings-switch input:checked + .settings-switch-track::after{ transform:translateX(17px); }
       .settings-switch input:focus-visible + .settings-switch-track{ outline:2px solid #7dd3fc; outline-offset:2px; }
 
-      .industrial-guide{ width:100%; padding:16px 20px 18px; }
+      .industrial-guide{ width:620px; padding:16px 20px 18px; }
 
       .industrial-guide h2{
         margin:0 0 14px;
@@ -2371,7 +2372,7 @@ return (
 
       .guide-list{
         display:grid;
-        grid-template-columns:190px minmax(0,1fr);
+        grid-template-columns:150px minmax(0,1fr);
         align-items:center;
         gap:10px 16px;
         margin:0;
