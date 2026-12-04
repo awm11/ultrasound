@@ -1889,7 +1889,7 @@ return (
                 ref={challengeWorkCanvasRef}
                 className="challenge-workspace-canvas"
                 width={1700}
-                height={520}
+                height={600}
                 aria-label="Write your challenge calculations here"
                 onPointerDown={handleChallengeWorkPointerDown}
                 onPointerMove={handleChallengeWorkPointerMove}
@@ -2245,7 +2245,7 @@ return (
       }
 
       .challenge-workspace-paper{
-        height:260px;
+        height:300px;
         overflow:hidden;
         border:2px solid #9dacbd;
         border-radius:7px;

@@ -28,6 +28,11 @@
   grid-template-columns: auto minmax(0, 1fr) 380px;
   align-items: center;
 }
+/* 180% of the standard logo; the banner (1fr column) narrows to make room */
+.industrial-header-row.has-brand .awm-logo-link img {
+  width: 54px;
+  height: 54px;
+}
 
 /* One line of small muted links at the very bottom */
 .awm-footer {
