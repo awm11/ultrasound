@@ -329,9 +329,16 @@ function LandingScreen({
 }
 
 // The industrial page is laid out at one fixed width (700px simulation +
-// 30px gap + 850px graph). On narrower windows the whole page is scaled down
-// to fit, so nothing runs off the side and everything stays lined up.
+// 30px gap + 850px graph) and then zoomed, up or down, so that it fills the
+// width of the window: no sideways scrolling on small screens and no wasted
+// space on big ones (or in full screen).
 const INDUSTRIAL_PAGE_WIDTH = 1580
+const FIT_MARGIN = 24
+const FIT_MAX_SCALE = 2
+
+function fitScale(available: number, width: number) {
+  return Math.min(FIT_MAX_SCALE, Math.max(0.1, (available - FIT_MARGIN) / width))
+}
 
 function FitToWidth({ width, children }: { width: number; children: React.ReactNode }) {
   const outerRef = useRef<HTMLDivElement>(null)
@@ -344,6 +351,10 @@ function FitToWidth({ width, children }: { width: number; children: React.ReactN
     const outer = outerRef.current
     const inner = innerRef.current
     if (!outer || !inner) return
+    // Use the whole window width while this page is showing, not the
+    // site's narrower centred frame.
+    const root = document.getElementById('root')
+    root?.classList.add('root-full-width')
     let lastAvailable = -1
     const update = () => {
       const available = outer.clientWidth
@@ -351,20 +362,23 @@ function FitToWidth({ width, children }: { width: number; children: React.ReactN
       // changes the scale, which changes the height, which can toggle the
       // scrollbar again. Ignore small increases so that loop cannot start.
       if (lastAvailable > 0 && available > lastAvailable && available - lastAvailable < 24) {
-        setHeight(Math.ceil(inner.offsetHeight * Math.min(1, (lastAvailable - 24) / width)))
+        setHeight(Math.ceil(inner.offsetHeight * fitScale(lastAvailable, width)))
         return
       }
       lastAvailable = available
-      const next = Math.min(1, (available - 24) / width)
+      const next = fitScale(available, width)
       setScale(next)
-      setOffset(next < 1 ? (available - width * next) / 2 : 0)
+      setOffset((available - width * next) / 2)
       setHeight(Math.ceil(inner.offsetHeight * next))
     }
     update()
     const observer = new ResizeObserver(update)
     observer.observe(outer)
     observer.observe(inner)
-    return () => observer.disconnect()
+    return () => {
+      observer.disconnect()
+      root?.classList.remove('root-full-width')
+    }
   }, [width])
 
   return (
@@ -374,8 +388,8 @@ function FitToWidth({ width, children }: { width: number; children: React.ReactN
         className="fit-to-width-inner"
         style={{
           width,
-          marginLeft: scale < 1 ? offset : undefined,
-          transform: scale < 1 ? `scale(${scale})` : undefined,
+          marginLeft: offset,
+          transform: scale !== 1 ? `scale(${scale})` : undefined,
         }}
       >
         {children}
