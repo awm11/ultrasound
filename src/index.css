@@ -41,7 +41,7 @@ body {
 .page-switcher {
   box-sizing: border-box;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   gap: 4px;
   width: 100%;
   min-height: 42px;
@@ -135,4 +135,11 @@ code {
   line-height: 135%;
   padding: 4px 8px;
   background: var(--code-bg);
+}
+
+@media (max-width: 520px) {
+  .page-switcher button {
+    white-space: normal;
+    font-size: 11px;
+  }
 }

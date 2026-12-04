@@ -1,0 +1,344 @@
+.scan-screen {
+  width: min(1550px, calc(100% - 32px));
+  margin: 0 auto;
+  padding: 24px 0 34px;
+  color: #f4f7fb;
+  font-family: Arial, sans-serif;
+}
+
+.scan-header {
+  display: grid;
+  grid-template-columns: 380px 1fr 380px;
+  align-items: end;
+  gap: 20px;
+  margin-bottom: 18px;
+}
+
+.scan-heading { text-align: center; }
+
+.scan-heading span {
+  display: block;
+  margin-bottom: 4px;
+  color: #9eacc1;
+  font-size: 12px;
+  letter-spacing: .13em;
+  text-transform: uppercase;
+}
+
+.scan-heading h1 {
+  margin: 0;
+  color: #f4f7fb;
+  font-size: clamp(26px, 4vw, 42px);
+  line-height: 1.12;
+  font-weight: 500;
+  letter-spacing: -.03em;
+}
+
+.scan-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px;
+  align-items: stretch;
+  gap: 18px;
+}
+
+.scan-scene-wrap {
+  border: 3px solid #343d4d;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, .28);
+}
+
+.scan-scene {
+  display: block;
+  width: 100%;
+  height: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.scan-room { fill: url(#scan-room); }
+.scan-stand { fill: #263142; }
+.scan-couch { fill: #43566f; }
+.scan-couch-base { fill: #2c394b; }
+.scan-couch-leg { stroke: #2c394b; stroke-width: 10; }
+.scan-pillow { fill: #e9eef5; stroke: #b7c3d2; stroke-width: 1.5; }
+.scan-legs { fill: #e2ab92; }
+.scan-mother { fill: #e7b49b; stroke: #b9806a; stroke-width: 1.4; stroke-linejoin: round; }
+.scan-hair { fill: #4a2f22; }
+.scan-ponytail { fill: #4a2f22; }
+.scan-ear { fill: #dea58b; stroke: #b9806a; stroke-width: 1.2; }
+.scan-ear-inner,
+.scan-eye,
+.scan-brow,
+.scan-mouth {
+  fill: none;
+  stroke: #7a4a3a;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+.scan-brow { stroke: #4a2f22; stroke-width: 2; }
+.scan-mouth { stroke: #a85a54; }
+.scan-top { fill: none; stroke: #2f7584; stroke-width: 16; stroke-linecap: butt; }
+.scan-top-hem { fill: #2f7584; stroke: #1f5560; stroke-width: 1.4; stroke-linecap: round; }
+.scan-top-fold { fill: none; stroke: rgba(20, 50, 58, .45); stroke-width: 1.5; stroke-linecap: round; }
+.scan-sheet { fill: url(#scan-sheet); stroke: #8ea3b8; stroke-width: 1.2; }
+.scan-sheet-fold { fill: none; stroke: rgba(90, 110, 135, .4); stroke-width: 1.5; stroke-linecap: round; }
+.scan-cut-edge { stroke: #6f3a36; stroke-width: 2; stroke-dasharray: 5 4; }
+.scan-bowel-loops path { fill: none; stroke: rgba(130, 70, 58, .7); stroke-width: 1.4; stroke-linecap: round; }
+
+.scan-fov {
+  fill: rgba(140, 236, 255, .16);
+  stroke: rgba(170, 242, 255, .9);
+  stroke-width: 1.2;
+  stroke-dasharray: 5 4;
+}
+.scan-sweep { stroke: #a5f3fc; stroke-width: 2.4; stroke-linecap: round; opacity: .9; }
+
+.scan-wave-object { pointer-events: none; }
+.scan-wave-layer { width: 390px; height: 307px; }
+.scan-wave-canvas {
+  display: block;
+  width: 390px;
+  height: 307px;
+  background: transparent;
+}
+
+.scan-cable { fill: none; stroke: #1f2937; stroke-width: 5; stroke-linecap: round; }
+.scan-probe { cursor: grab; }
+.scan-scene.is-dragging .scan-probe { cursor: grabbing; }
+.scan-probe-hit { fill: transparent; pointer-events: all; }
+.scan-probe-body { fill: #e8edf3; stroke: #8a97a8; stroke-width: 1.4; stroke-linejoin: round; }
+.scan-probe-face { fill: none; stroke: #4b5563; stroke-width: 3; stroke-linecap: round; }
+.scan-probe-grip { fill: none; stroke: #b4bfcc; stroke-width: 1.5; stroke-linecap: round; }
+.scan-probe-strain { fill: #374151; }
+.scan-gel { fill: rgba(170, 225, 255, .85); stroke: rgba(110, 180, 220, .9); stroke-width: .8; }
+
+.scan-monitor-bezel { fill: url(#scan-monitor-bezel); stroke: #556275; stroke-width: 1.5; }
+.scan-monitor-screen { fill: #020507; stroke: #0f172a; stroke-width: 1; }
+.scan-monitor-layer { width: 292px; height: 212px; }
+.scan-monitor-canvas { display: block; width: 292px; height: 212px; }
+.scan-monitor-text { fill: #a3b4c6; font: 10px Arial, sans-serif; }
+.scan-monitor-mode { fill: #67e8f9; font: 700 11px Arial, sans-serif; letter-spacing: .08em; }
+.scan-monitor-orient { fill: #fbbf24; font: 700 10px Arial, sans-serif; }
+.scan-fan-outline { fill: none; stroke: rgba(160, 180, 200, .35); stroke-width: 1; }
+.scan-depth-tick { stroke: #a3b4c6; stroke-width: 1; }
+.scan-depth-label { fill: #a3b4c6; font: 9px Arial, sans-serif; }
+.scan-ascan-bg { fill: #04121a; stroke: #12313f; stroke-width: 1; }
+.scan-ascan-axis { stroke: #355466; stroke-width: 1; }
+.scan-ascan-title { fill: #8296aa; font: 9.5px Arial, sans-serif; }
+.scan-ascan-trace { fill: none; stroke: #4ade80; stroke-width: 1.6; stroke-linejoin: round; }
+.scan-ascan-marker { stroke: rgba(251, 191, 36, .45); stroke-width: 1; stroke-dasharray: 2 3; }
+.scan-ascan-label { fill: #fbbf24; font: 700 8.5px Arial, sans-serif; }
+
+.scan-labels { pointer-events: none; }
+.scan-leader { stroke: rgba(240, 248, 255, .8); stroke-width: 1; }
+.scan-leader-dot { fill: #f8fafc; stroke: #0b1a2c; stroke-width: .8; }
+.scan-label {
+  fill: #f5f8fc;
+  font: 700 11px Arial, sans-serif;
+  paint-order: stroke;
+  stroke: rgba(7, 18, 32, .85);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+.scan-label-major { font-size: 12px; letter-spacing: .12em; }
+
+.scan-orientation { pointer-events: none; }
+.scan-orient-title { fill: #f5f8fc; font: 700 13px Arial, sans-serif; }
+.scan-orient-sub { fill: #a9bfd3; font: 11px Arial, sans-serif; }
+.scan-orient-arrow { stroke: #cfe9f5; stroke-width: 2; }
+.scan-orient-label { fill: #cfe9f5; font: 700 12px Arial, sans-serif; }
+
+.scan-wave-legend rect:first-child { fill: rgba(7, 18, 32, .7); stroke: #2c3e55; }
+.scan-wave-legend text { fill: #dbe4f1; font: 11px Arial, sans-serif; }
+.scan-legend-pos { fill: #78f4ff; }
+.scan-legend-neg { fill: #04122c; stroke: #5d7899; stroke-width: .8; }
+
+.scan-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 16px;
+  padding: 20px 16px;
+  border: 1px solid #343d4d;
+  border-radius: 14px;
+  background: #171e2a;
+}
+
+.scan-mode-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid #526178;
+  border-radius: 10px;
+  background: #202a39;
+}
+
+.scan-mode-switch button {
+  min-height: 38px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #cbd5e1;
+  font: 700 14px Arial, sans-serif;
+  cursor: pointer;
+}
+
+.scan-mode-switch button.active {
+  background: linear-gradient(135deg, #0891b2, #22d3ee);
+  color: #062c3a;
+  box-shadow: 0 3px 10px rgba(8, 145, 178, .38);
+}
+
+.scan-mode-switch button:not(.active):hover { background: #2b384b; color: #f8fafc; }
+
+.scan-send-button {
+  min-height: 44px;
+  border: 0;
+  border-radius: 8px;
+  padding: 0 18px;
+  background: linear-gradient(135deg, #0284c7, #06b6d4);
+  color: white;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 4px 10px rgba(2, 132, 199, .35);
+}
+
+.scan-pause-button {
+  min-height: 44px;
+  border: 1px solid #526077;
+  border-radius: 8px;
+  padding: 0 16px;
+  background: #202a39;
+  color: #eff6ff;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.scan-pause-button:hover { background: #2a374a; }
+
+.scan-slider-control {
+  display: grid;
+  gap: 8px;
+  color: #dbe4f1;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: left;
+}
+
+.scan-slider-control input {
+  width: 100%;
+  min-height: 28px;
+  margin: 0;
+  accent-color: #31c8ed;
+  cursor: pointer;
+}
+
+.scan-toggle-control {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 34px;
+  color: #dbe4f1;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.scan-toggle-control input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+
+.scan-toggle-track {
+  position: relative;
+  flex: 0 0 auto;
+  width: 42px;
+  height: 23px;
+  border: 1px solid #607087;
+  border-radius: 999px;
+  background: #273244;
+  transition: background .18s ease, border-color .18s ease;
+}
+
+.scan-toggle-track::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #dbe4f1;
+  transition: transform .18s ease;
+}
+
+.scan-toggle-control input:checked + .scan-toggle-track { border-color: #14b8dc; background: #087b9c; }
+.scan-toggle-control input:checked + .scan-toggle-track::after { transform: translateX(19px); }
+.scan-toggle-control:focus-within .scan-toggle-track { outline: 2px solid #7dd3fc; outline-offset: 2px; }
+
+.scan-hint {
+  color: #b7c6d8;
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: left;
+}
+
+.scan-keyboard-hint {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: #8fa0b8;
+  font-size: 12px;
+  line-height: 1.45;
+  text-align: left;
+}
+
+.scan-keyboard-hint kbd { color: #dbe4f1; font: 700 12px/1.45 Arial, sans-serif; }
+
+.scan-phase {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #dbe4f1;
+  font-size: 14px;
+  font-weight: 600;
+  margin-top: auto;
+  text-align: left;
+}
+
+.scan-phase-dot {
+  flex: 0 0 auto;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #31c8ed;
+  box-shadow: 0 0 10px rgba(49, 200, 237, .8);
+}
+
+@media (max-width: 900px) {
+  .scan-screen { width: min(100% - 20px, 1550px); padding-top: 12px; }
+  .scan-header { grid-template-columns: auto minmax(0, 380px); align-items: start; }
+  .scan-header .page-switcher { grid-column: 2; grid-row: 1; }
+  .scan-heading { grid-column: 1 / -1; grid-row: 2; }
+  .scan-layout { grid-template-columns: 1fr; }
+  .scan-controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    padding: 14px;
+  }
+  .scan-mode-switch,
+  .scan-hint,
+  .scan-keyboard-hint,
+  .scan-phase { grid-column: 1 / -1; }
+}
+
+.scan-number circle { fill: #0b1a2c; stroke: #fbbf24; stroke-width: 1.2; }
+.scan-number text { fill: #fde68a; font: 700 8px Arial, sans-serif; text-anchor: middle; }
+.scan-number-key rect { fill: rgba(7, 18, 32, .72); stroke: #2c3e55; }
+.scan-number-key-title { fill: #f5f8fc; font: 700 12px Arial, sans-serif; letter-spacing: .08em; text-transform: uppercase; }
+.scan-number .scan-number-key-text { fill: #e5edf6; font: 11px Arial, sans-serif; text-anchor: start; }

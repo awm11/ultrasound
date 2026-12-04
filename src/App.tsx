@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import BatEcholocationQuiz from './components/BatEcholocationQuiz'
 import { BrandLogo, SiteFooter } from './Branding'
+import { PageSwitcher } from './PageSwitcher'
+import PrenatalScanScreen from './components/PrenatalScan'
 
 type Echo = { time: number; amp: number; width: number; label: string }
 type Vec = { x: number; y: number; segments?: { start: number; end: number }[] }
@@ -19,39 +21,6 @@ function getCoalescedPointerSamples(
   }
   const samples = nativeEvent.getCoalescedEvents?.() ?? []
   return samples.length ? samples : [nativeEvent]
-}
-
-function PageSwitcher({
-  active,
-  onIndustrialTesting,
-  onBatEcholocation,
-}: {
-  active: 'industrial' | 'bat'
-  onIndustrialTesting?: () => void
-  onBatEcholocation?: () => void
-}) {
-  return (
-    <nav className="page-switcher" aria-label="Simulation pages">
-      <button
-        type="button"
-        className={active === 'industrial' ? 'active' : ''}
-        onClick={onIndustrialTesting}
-        disabled={active === 'industrial'}
-        aria-current={active === 'industrial' ? 'page' : undefined}
-      >
-        Industrial testing
-      </button>
-      <button
-        type="button"
-        className={active === 'bat' ? 'active' : ''}
-        onClick={onBatEcholocation}
-        disabled={active === 'bat'}
-        aria-current={active === 'bat' ? 'page' : undefined}
-      >
-        Bat echolocation
-      </button>
-    </nav>
-  )
 }
 
 function useFullscreen() {
@@ -161,9 +130,11 @@ function FullscreenButton() {
 function LandingScreen({
   onIndustrialTesting,
   onBatEcholocation,
+  onPrenatalScan,
 }: {
   onIndustrialTesting: () => void
   onBatEcholocation: () => void
+  onPrenatalScan: () => void
 }) {
   return (
     <main className="launch-screen">
@@ -208,6 +179,24 @@ function LandingScreen({
           <span className="launch-card-label">
             <strong>Bat echolocation</strong>
             <small>Explore ultrasound in nature</small>
+          </span>
+        </button>
+
+        <button className="launch-card launch-card-scan" type="button" onClick={onPrenatalScan}>
+          <span className="launch-illustration" aria-hidden="true">
+            <svg viewBox="0 0 260 190">
+              <path className="launch-scan-body" d="M14,160 L14,128 C40,126 58,120 78,104 C104,64 150,52 184,74 C206,88 214,112 226,128 C236,138 246,140 250,140 L250,160 Z" />
+              <path className="launch-scan-uterus" d="M92,108 C110,78 152,68 180,86 C198,98 206,118 204,140 C170,150 120,150 92,140 C86,128 86,118 92,108 Z" />
+              <ellipse className="launch-scan-head" cx="178" cy="118" rx="18" ry="20" />
+              <path className="launch-scan-baby" d="M162,106 C146,94 122,92 108,104 C100,114 104,128 116,132 C134,136 150,132 164,128 Z" />
+              <path className="launch-scan-probe" d="M134,62 L130,30 L146,30 L142,62 Z" />
+              <path className="launch-scan-cable" d="M138,30 C140,14 170,10 196,18" />
+              <path className="launch-scan-pulse" d="M128,74 Q138,79 148,74 M126,86 Q138,92 150,86" />
+            </svg>
+          </span>
+          <span className="launch-card-label">
+            <strong>Prenatal scan</strong>
+            <small>See a baby with echoes</small>
           </span>
         </button>
       </div>
@@ -262,7 +251,7 @@ function LandingScreen({
         }
         .launch-grid{
           display:grid;
-          grid-template-columns:repeat(2,minmax(250px,340px));
+          grid-template-columns:repeat(3,minmax(230px,320px));
           gap:34px;
         }
         .launch-card{
@@ -316,8 +305,20 @@ function LandingScreen({
         }
         .launch-card-industrial .launch-card-label{ background:#1976b9; }
         .launch-card-bat .launch-card-label{ background:#5d4db2; }
+        .launch-card-scan .launch-card-label{ background:#c0507a; }
+        .launch-card-scan .launch-illustration{ background:linear-gradient(160deg,#1c3550,#0b1a2c); }
+        .launch-scan-body{ fill:#e7b49b; }
+        .launch-scan-uterus{ fill:#2f6f8c; stroke:#c4626a; stroke-width:5; }
+        .launch-scan-baby,.launch-scan-head{ fill:#e8a48c; }
+        .launch-scan-head{ stroke:#f6f0dd; stroke-width:2.5; }
+        .launch-scan-probe{ fill:#e8edf3; }
+        .launch-scan-cable{ fill:none;stroke:#94a3b8;stroke-width:4;stroke-linecap:round; }
+        .launch-scan-pulse{ fill:none;stroke:#58dff2;stroke-width:3.5;stroke-linecap:round; }
         .launch-card-label strong{ font-size:23px; }
         .launch-card-label small{ font-size:14px;opacity:.9; }
+        @media(max-width:1060px){
+          .launch-grid{ grid-template-columns:repeat(2,minmax(230px,320px)); }
+        }
         @media(max-width:700px){
           .launch-screen{ justify-content:flex-start;gap:30px;padding-top:28px; }
           .launch-grid{ grid-template-columns:minmax(240px,330px);gap:24px; }
@@ -371,7 +372,7 @@ function getBeamSegments(x: number, halfWidth: number, crackLeft: number, crackR
   }
 }
 
-function UltrasoundTestingScreen({ onNext }: { onNext: () => void }) {
+function UltrasoundTestingScreen({ onNext, onPrenatalScan }: { onNext: () => void; onPrenatalScan: () => void }) {
   const frameRef = useRef<number | null>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const probeX = useRef(330)
@@ -1478,7 +1479,7 @@ return (
               : '🔎  EXPLORATION MODE'}
         </span>
       </div>
-      <PageSwitcher active="industrial" onBatEcholocation={onNext} />
+      <PageSwitcher active="industrial" onBatEcholocation={onNext} onPrenatalScan={onPrenatalScan} />
     </div>
 
     <div
@@ -1939,7 +1940,7 @@ return (
           width:1550px;
           margin-top:20px;
           display:grid;
-          grid-template-columns:minmax(0, 1fr) 260px;
+          grid-template-columns:minmax(0, 1fr) 380px;
           align-items:stretch;
           gap:18px;
         }
@@ -3750,7 +3751,7 @@ function BatWaveField({
   )
 }
 
-function BatEcholocationScreen({ onBack }: { onBack: () => void }) {
+function BatEcholocationScreen({ onBack, onPrenatalScan }: { onBack: () => void; onPrenatalScan: () => void }) {
   const sceneRef = useRef<SVGSVGElement>(null)
   const quizPanelRef = useRef<HTMLDivElement>(null)
   const audioContextRef = useRef<AudioContext | null>(null)
@@ -4138,7 +4139,7 @@ function BatEcholocationScreen({ onBack }: { onBack: () => void }) {
           <span>How ultrasound works in nature</span>
           <h1>A bat builds a picture from echoes</h1>
         </div>
-        <PageSwitcher active="bat" onIndustrialTesting={onBack} />
+        <PageSwitcher active="bat" onIndustrialTesting={onBack} onPrenatalScan={onPrenatalScan} />
       </header>
 
       <div className="bat-demo-layout">
@@ -4445,7 +4446,7 @@ function BatEcholocationScreen({ onBack }: { onBack: () => void }) {
 
         .bat-echo-header{
           display:grid;
-          grid-template-columns:260px 1fr 260px;
+          grid-template-columns:380px 1fr 380px;
           align-items:end;
           gap:20px;
           margin-bottom:18px;
@@ -4889,7 +4890,7 @@ function BatEcholocationScreen({ onBack }: { onBack: () => void }) {
 
         @media (max-width:900px){
           .bat-echo-screen{ width:min(100% - 20px, 1550px); padding-top:12px; }
-          .bat-echo-header{ grid-template-columns:auto minmax(0, 260px); align-items:start; }
+          .bat-echo-header{ grid-template-columns:auto minmax(0, 380px); align-items:start; }
           .bat-echo-header .page-switcher{ grid-column:2; grid-row:1; }
           .bat-echo-heading{ grid-column:1 / -1; grid-row:2; }
           .bat-demo-layout{ grid-template-columns:1fr; }
@@ -4913,13 +4914,14 @@ function BatEcholocationScreen({ onBack }: { onBack: () => void }) {
   )
 }
 
-type Screen = 'home' | 'testing' | 'bat'
+type Screen = 'home' | 'testing' | 'bat' | 'scan'
 
-// alexmoorephysics.com/ultrasound/#testing and /#bat link straight to each page.
+// alexmoorephysics.com/ultrasound/#testing, /#bat and /#scan link straight to each page.
 function screenFromHash(): Screen {
   const hash = window.location.hash.replace(/^#\/?/, '').toLowerCase()
   if (hash === 'testing') return 'testing'
   if (hash === 'bat') return 'bat'
+  if (hash === 'scan') return 'scan'
   return 'home'
 }
 
@@ -4957,6 +4959,7 @@ export default function App() {
         <LandingScreen
           onIndustrialTesting={() => goTo('testing')}
           onBatEcholocation={() => goTo('bat')}
+          onPrenatalScan={() => goTo('scan')}
         />
       </>
     )
@@ -4965,9 +4968,18 @@ export default function App() {
   return (
     <>
       <FullscreenButton />
-      {screen === 'testing'
-        ? <UltrasoundTestingScreen onNext={() => goTo('bat')} />
-        : <BatEcholocationScreen onBack={() => goTo('testing')} />}
+      {screen === 'testing' && (
+        <UltrasoundTestingScreen onNext={() => goTo('bat')} onPrenatalScan={() => goTo('scan')} />
+      )}
+      {screen === 'bat' && (
+        <BatEcholocationScreen onBack={() => goTo('testing')} onPrenatalScan={() => goTo('scan')} />
+      )}
+      {screen === 'scan' && (
+        <PrenatalScanScreen
+          onIndustrialTesting={() => goTo('testing')}
+          onBatEcholocation={() => goTo('bat')}
+        />
+      )}
     </>
   )
 }

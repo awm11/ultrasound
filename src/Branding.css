@@ -25,7 +25,7 @@
 
 /* Industrial testing: start of the header row */
 .industrial-header-row.has-brand {
-  grid-template-columns: auto minmax(0, 1fr) 260px;
+  grid-template-columns: auto minmax(0, 1fr) 380px;
   align-items: center;
 }
 
