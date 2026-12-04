@@ -344,8 +344,17 @@ function FitToWidth({ width, children }: { width: number; children: React.ReactN
     const outer = outerRef.current
     const inner = innerRef.current
     if (!outer || !inner) return
+    let lastAvailable = -1
     const update = () => {
       const available = outer.clientWidth
+      // A scrollbar appearing or vanishing changes the width by ~15px, which
+      // changes the scale, which changes the height, which can toggle the
+      // scrollbar again. Ignore small increases so that loop cannot start.
+      if (lastAvailable > 0 && available > lastAvailable && available - lastAvailable < 24) {
+        setHeight(Math.ceil(inner.offsetHeight * Math.min(1, (lastAvailable - 24) / width)))
+        return
+      }
+      lastAvailable = available
       const next = Math.min(1, (available - 24) / width)
       setScale(next)
       setOffset(next < 1 ? (available - width * next) / 2 : 0)

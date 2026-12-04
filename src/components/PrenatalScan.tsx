@@ -315,6 +315,7 @@ export default function PrenatalScanScreen({
   const [signal, setSignal] = useState<number[]>([])
   const monitorCanvasRef = useRef<HTMLCanvasElement>(null)
   const [scanLine, setScanLine] = useState(0)
+  const sweepLineRef = useRef(0)
   const monitorData = useMemo(() => new Float32Array(SCAN_LINES * SCAN_SAMPLES), [])
   const lineBuffer = useMemo(() => new Float32Array(SCAN_SAMPLES), [])
   const [pulsePose, setPulsePose] = useState<ProbePose>(() => probePose(PROBE_S_START, TILT_START))
@@ -368,7 +369,6 @@ export default function PrenatalScanScreen({
     if (mode !== 'scan' || !map) return
     let frame = 0
     let last = performance.now()
-    let line = 0
     let carry = 0
     const currentPose = pose
     function tick(now: number) {
@@ -379,6 +379,7 @@ export default function PrenatalScanScreen({
         let todo = Math.floor(carry)
         carry -= todo
         todo = Math.min(todo, SCAN_LINES)
+        let line = sweepLineRef.current
         for (let n = 0; n < todo; n += 1) {
           computeScanLine(map!, currentPose, lineAngle(line), lineBuffer)
           for (let k = 0; k < SCAN_SAMPLES; k += 1) {
@@ -386,6 +387,7 @@ export default function PrenatalScanScreen({
           }
           line = (line + 1) % SCAN_LINES
         }
+        sweepLineRef.current = line
         if (todo > 0) {
           setScanLine(line)
           drawMonitor(monitorCanvasRef.current, monitorData)
@@ -397,20 +399,17 @@ export default function PrenatalScanScreen({
     return () => cancelAnimationFrame(frame)
   }, [lineBuffer, map, mode, monitorData, paused, pose, speed])
 
-  // Entering scan mode: draw a complete frame at once so the image appears.
+  // Entering scan mode: start from a blank screen and let the beam sweep the
+  // picture in, line by line, the same way it refreshes when the probe moves.
   useEffect(() => {
-    if (mode !== 'scan' || !map) return
+    if (mode !== 'scan') return
     setPulseActive(false)
     setPhase('Scanning: the beam sweeps across the fan')
-    for (let line = 0; line < SCAN_LINES; line += 1) {
-      computeScanLine(map, pose, lineAngle(line), lineBuffer)
-      for (let k = 0; k < SCAN_SAMPLES; k += 1) {
-        monitorData[line * SCAN_SAMPLES + k] = brightness(lineBuffer[k], SCAN_DYNAMIC_RANGE, SCAN_GAIN)
-      }
-    }
+    sweepLineRef.current = 0
+    setScanLine(0)
+    monitorData.fill(0)
     drawMonitor(monitorCanvasRef.current, monitorData)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode])
+  }, [mode, monitorData])
 
   // ---- probe dragging -------------------------------------------------------
   function scenePoint(event: ReactPointerEvent<Element>) {
@@ -497,7 +496,7 @@ export default function PrenatalScanScreen({
   // ---- derived drawing data ---------------------------------------------------
   const probeAngle = (Math.atan2(pose.ay, pose.ax) * 180) / Math.PI - 90
   const apex = { x: pose.x - pose.ax * FACE_RADIUS, y: pose.y - pose.ay * FACE_RADIUS }
-  const axisRotation = -Math.atan2(pose.ax, pose.ay) // rotation for sectorPath (angle measured from +y)
+  const axisRotation = Math.atan2(pose.ax, pose.ay) // sectorPath measures angles from +y, like the scan lines
   const fovPath = sectorPath(apex.x, apex.y, FACE_RADIUS, FACE_RADIUS + DISPLAY_DEPTH_CM * PX_PER_CM, axisRotation, SECTOR_HALF_ANGLE)
   const sweepDirection = scanLineDirection(pose, lineAngle(Math.max(0, scanLine - 1)))
   const cableStart = { x: pose.x - pose.ax * 104, y: pose.y - pose.ay * 104 }

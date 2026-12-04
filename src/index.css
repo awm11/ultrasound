@@ -34,6 +34,10 @@
   filter: invert(1) brightness(2);
 }
 
+html {
+  scrollbar-gutter: stable;
+}
+
 body {
   margin: 0;
 }
