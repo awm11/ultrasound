@@ -2272,7 +2272,7 @@ return (
         align-items:center;
         gap:24px;
         width:540px;
-        margin:16px auto 0;
+        margin:36px auto 0;
         padding:14px 18px;
       }
 
