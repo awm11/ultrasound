@@ -49,3 +49,13 @@
   color: rgba(232, 247, 251, 0.9);
   text-decoration: underline;
 }
+
+/* Scale-to-fit wrapper for the fixed-width industrial page */
+.fit-to-width {
+  width: 100%;
+  overflow: hidden;
+}
+.fit-to-width-inner {
+  margin: 0 auto;
+  transform-origin: top left;
+}

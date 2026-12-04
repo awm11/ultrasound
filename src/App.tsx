@@ -328,6 +328,53 @@ function LandingScreen({
   )
 }
 
+// The industrial page is laid out at one fixed width (700px simulation +
+// 30px gap + 850px graph). On narrower windows the whole page is scaled down
+// to fit, so nothing runs off the side and everything stays lined up.
+const INDUSTRIAL_PAGE_WIDTH = 1580
+
+function FitToWidth({ width, children }: { width: number; children: React.ReactNode }) {
+  const outerRef = useRef<HTMLDivElement>(null)
+  const innerRef = useRef<HTMLDivElement>(null)
+  const [scale, setScale] = useState(1)
+  const [offset, setOffset] = useState(0)
+  const [height, setHeight] = useState<number | undefined>(undefined)
+
+  useEffect(() => {
+    const outer = outerRef.current
+    const inner = innerRef.current
+    if (!outer || !inner) return
+    const update = () => {
+      const available = outer.clientWidth
+      const next = Math.min(1, (available - 24) / width)
+      setScale(next)
+      setOffset(next < 1 ? (available - width * next) / 2 : 0)
+      setHeight(Math.ceil(inner.offsetHeight * next))
+    }
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(outer)
+    observer.observe(inner)
+    return () => observer.disconnect()
+  }, [width])
+
+  return (
+    <div ref={outerRef} className="fit-to-width" style={{ height }}>
+      <div
+        ref={innerRef}
+        className="fit-to-width-inner"
+        style={{
+          width,
+          marginLeft: scale < 1 ? offset : undefined,
+          transform: scale < 1 ? `scale(${scale})` : undefined,
+        }}
+      >
+        {children}
+      </div>
+    </div>
+  )
+}
+
 const SPEED = 280
 const BLOCK_TOP = 100
 const BLOCK_BOTTOM = 450
@@ -514,22 +561,28 @@ function UltrasoundTestingScreen({ onNext, onPrenatalScan }: { onNext: () => voi
     return Math.max(BLOCK_TOP + 10, Math.min(BLOCK_BOTTOM - 10, y))
   }
 
-  function moveProbeTo(clientX: number) {
+  // Client (screen) coordinates to canvas pixels. The page can be scaled down
+  // to fit the window, so always correct for the displayed size.
+  function toCanvasPoint(clientX: number, clientY: number) {
     const canvas = canvasRef.current
-    if (!canvas) return
-
+    if (!canvas) return null
     const rect = canvas.getBoundingClientRect()
-    const nextX = clampProbeX(clientX - rect.left)
-    probeX.current = nextX
+    return {
+      x: (clientX - rect.left) * (canvas.width / rect.width),
+      y: (clientY - rect.top) * (canvas.height / rect.height),
+    }
+  }
+
+  function moveProbeTo(clientX: number) {
+    const point = toCanvasPoint(clientX, 0)
+    if (!point) return
+    probeX.current = clampProbeX(point.x)
   }
 
   function isNearProbe(clientX: number, clientY: number) {
-    const canvas = canvasRef.current
-    if (!canvas) return false
-
-    const rect = canvas.getBoundingClientRect()
-    const x = clientX - rect.left
-    const y = clientY - rect.top
+    const point = toCanvasPoint(clientX, clientY)
+    if (!point) return false
+    const { x, y } = point
     const probeLeft = probeX.current - 30
     const probeRight = probeX.current + 30
     const probeTop = 70
@@ -539,12 +592,9 @@ function UltrasoundTestingScreen({ onNext, onPrenatalScan }: { onNext: () => voi
   }
 
   function isNearCrack(clientX: number, clientY: number) {
-    const canvas = canvasRef.current
-    if (!canvas) return false
-
-    const rect = canvas.getBoundingClientRect()
-    const x = clientX - rect.left
-    const y = clientY - rect.top
+    const point = toCanvasPoint(clientX, clientY)
+    if (!point) return false
+    const { x, y } = point
     const crackLeft = crackRef.current.x - CRACK.length / 2
     const crackRight = crackRef.current.x + CRACK.length / 2
     const crackTop = crackRef.current.y - CRACK_HIT_RADIUS
@@ -572,13 +622,11 @@ function UltrasoundTestingScreen({ onNext, onPrenatalScan }: { onNext: () => voi
     }
 
     function moveCrackTo(clientX: number, clientY: number) {
-      const canvas = canvasRef.current
-      if (!canvas) return
-
-      const rect = canvas.getBoundingClientRect()
+      const point = toCanvasPoint(clientX, clientY)
+      if (!point) return
       crackRef.current = {
-        x: clampCrackX(clientX - rect.left),
-        y: clampCrackY(clientY - rect.top),
+        x: clampCrackX(point.x),
+        y: clampCrackY(point.y),
       }
     }
 
@@ -684,15 +732,11 @@ function UltrasoundTestingScreen({ onNext, onPrenatalScan }: { onNext: () => voi
 
     if (rulerDragging.current) {
 
-    if (!canvas) return
+    const point = toCanvasPoint(event.clientX, event.clientY)
+    if (!point) return
 
-    const rect = canvas.getBoundingClientRect()
-
-    rulerRef.current.x =
-    event.clientX - rect.left - rulerGrabOffset.current.x
-
-    rulerRef.current.y =
-    event.clientY - rect.top - rulerGrabOffset.current.y
+    rulerRef.current.x = point.x - rulerGrabOffset.current.x
+    rulerRef.current.y = point.y - rulerGrabOffset.current.y
 
     return
     }
@@ -885,7 +929,8 @@ function UltrasoundTestingScreen({ onNext, onPrenatalScan }: { onNext: () => voi
 function handleTraceMove(e: React.MouseEvent<SVGSVGElement>) {
   const rect = e.currentTarget.getBoundingClientRect()
 
-  const x = e.clientX - rect.left
+  // The trace SVG is drawn 850 units wide; correct for any page scaling.
+  const x = (e.clientX - rect.left) * (850 / rect.width)
 
   const plotLeft = 40
   const plotWidth = 770
@@ -1468,6 +1513,7 @@ if (rulerVisible.current) {
 
 return (
 
+  <FitToWidth width={INDUSTRIAL_PAGE_WIDTH}>
   <div className="app">
 
     <div className="industrial-header-row has-brand">
@@ -1937,7 +1983,7 @@ return (
         }
 
         .industrial-header-row{
-          width:1550px;
+          width:1580px;
           margin-top:20px;
           display:grid;
           grid-template-columns:minmax(0, 1fr) 380px;
@@ -1952,7 +1998,7 @@ return (
         }
           
       .app{
-        width: 1650px;
+        width: 1580px;
         display:flex;
         flex-direction:column;
         align-items:center;
@@ -2430,6 +2476,7 @@ return (
     `}</style>
 
 </div>
+  </FitToWidth>
 )}
 
 const BAT_OUTPUT_WIDTH = 1104
