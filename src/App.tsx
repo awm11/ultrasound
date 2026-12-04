@@ -1701,6 +1701,59 @@ return (
           </div>
 
         </div>
+          {!challengeMode && (
+            <section className="industrial-settings" aria-label="Simulation settings">
+              <div className="settings-speed">
+                <label htmlFor="industrial-speed">
+                  <span>Animation speed</span>
+                  <output htmlFor="industrial-speed">{speed.toFixed(1)}×</output>
+                </label>
+                <div className="speed-slider-row">
+                  <input
+                    id="industrial-speed"
+                    type="range"
+                    min="0.1"
+                    max="1.0"
+                    step="0.1"
+                    value={speed}
+                    onChange={(e) => {
+                      const value = Number(e.target.value)
+                      speedRef.current = value
+                      setSpeed(value)
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className={`animation-toggle ${playing ? 'pause' : 'play'}`}
+                    onClick={playing ? pause : play}
+                    aria-label={playing ? 'Pause animation' : 'Play animation'}
+                  >
+                    {playing ? '⏸ Pause' : '▶ Play'}
+                  </button>
+                </div>
+              </div>
+              <div className="settings-toggles">
+                <label className="settings-switch">
+                  <input
+                    type="checkbox"
+                    checked={showCrack}
+                    onChange={(e) => setShowCrack(e.target.checked)}
+                  />
+                  <span className="settings-switch-track" aria-hidden="true" />
+                  <span>Reveal defect</span>
+                </label>
+                <label className="settings-switch">
+                  <input
+                    type="checkbox"
+                    checked={teacher}
+                    onChange={(e) => setTeacher(e.target.checked)}
+                  />
+                  <span className="settings-switch-track" aria-hidden="true" />
+                  <span>Show labels</span>
+                </label>
+              </div>
+            </section>
+          )}
         </div>
 
       </div>
@@ -1878,6 +1931,21 @@ return (
 
         </div>
 
+        {!challengeMode && (
+          <section className="industrial-guide" aria-label="How to use this simulation">
+            <h2>Ultrasound non-destructive testing</h2>
+            <dl className="guide-list">
+              <dt><kbd>←</kbd><kbd>→</kbd><span className="guide-or">or drag</span></dt>
+              <dd>Move the probe (transducer) along the surface</dd>
+              <dt><kbd className="guide-wide-key">Space</kbd></dt>
+              <dd>Fire a pulse</dd>
+              <dt><span className="guide-action">Drag the crack</span></dt>
+              <dd>Move the defect around inside the steel block</dd>
+            </dl>
+            <p className="guide-fact">Speed of sound in steel <strong>5890 m/s</strong></p>
+          </section>
+        )}
+
         {challengeMode && (
           <section className="challenge-workspace" aria-label="Challenge working space">
             <div className="challenge-workspace-header">
@@ -1903,81 +1971,6 @@ return (
       </div>
 
     </div>
-
-    {!challengeMode && (
-      <div className="info-panel">
-      <>
-        <h2>Ultrasound Non-destructive Testing</h2>
-        <p>
-          Use the ⬅️ and ➡️ arrow keys or click and drag the probe (transducer) to move it along the surface.<br />
-          Use the <strong>SPACE BAR</strong> to fire a pulse.<br />
-          Drag the crack to reposition it within the steel block.<br />
-          The speed of sound in steel is 5890 m/s.
-        </p>
-      </>
-      </div>
-    )}
-
-
-    {!challengeMode && (
-        <div className="extra-controls">
-
-        <div className="speed-control">
-
-            <label>
-            Animation speed: {speed.toFixed(1)}x
-            </label>
-
-            <div className="speed-slider-row">
-              <input
-              type="range"
-              min="0.1"
-              max="1.0"
-              step="0.1"
-              value={speed}
-              onChange={(e) => {
-                  const value = Number(e.target.value)
-                  speedRef.current = value
-                  setSpeed(value)
-              }}
-              />
-
-              <button
-                type="button"
-                className={`animation-toggle ${playing ? 'pause' : 'play'}`}
-                onClick={playing ? pause : play}
-                aria-label={playing ? 'Pause animation' : 'Play animation'}
-              >
-                {playing ? '⏸ Pause' : '▶ Play'}
-              </button>
-            </div>
-
-        </div>
-
-
-        <div className="checkbox-control">
-
-            <label>
-            <input
-                type="checkbox"
-                checked={showCrack}
-                onChange={(e) => setShowCrack(e.target.checked)}
-            />
-            Reveal defect
-            </label>
-
-            <label>
-            <input
-                type="checkbox"
-                checked={teacher}
-                onChange={(e) => setTeacher(e.target.checked)}
-            />
-            Show labels
-            </label>
-
-        </div>
-
-        </div>)}
 
     <SiteFooter />
 
@@ -2154,11 +2147,7 @@ return (
         stroke-linejoin:round;
       }
 
-      .info-panel{
-        margin-top:0px;
-        width:1400px;
-        text-align:center;
-      }
+
 
       .challenge-info{
         background:linear-gradient(90deg,#f59e0b,#ef4444);
@@ -2266,68 +2255,170 @@ return (
         touch-action:none;
       }
 
-      .extra-controls{
+      .industrial-settings,
+      .industrial-guide{
+        box-sizing:border-box;
+        border:2px solid #41536b;
+        border-radius:10px;
+        background:#102238;
+        box-shadow:0 5px 16px rgba(0,0,0,.3);
+        color:#e2e8f0;
+        text-align:left;
+      }
+
+      .industrial-settings{
         display:grid;
-        grid-template-columns:320px 200px;
-        gap:30px;
+        grid-template-columns:minmax(0,1fr) auto;
         align-items:center;
-        justify-content:center;
-        justify-items:center;
-        margin-top:12px;
-        }
+        gap:24px;
+        margin-top:16px;
+        padding:14px 18px;
+      }
 
-      .speed-control{
-        width: 320px;
+      .settings-speed{ display:flex; flex-direction:column; gap:8px; min-width:0; }
+
+      .settings-speed label{
         display:flex;
-        flex-direction:column;
-        gap:6px;
-        }
+        justify-content:space-between;
+        align-items:baseline;
+        font-size:15px;
+        font-weight:700;
+        color:#f8fafc;
+      }
 
-      .speed-slider-row{
-        display:flex;
-        align-items:center;
-        gap:10px;
-        }
+      .settings-speed output{ color:#7dd3fc; font-variant-numeric:tabular-nums; }
 
-      .speed-slider-row input{
-        flex:1;
-        min-width:0;
-        }
+      .speed-slider-row{ display:flex; align-items:center; gap:12px; }
+
+      .speed-slider-row input{ flex:1; min-width:0; accent-color:#38bdf8; cursor:pointer; }
 
       .animation-toggle{
-        min-width:86px;
-        padding:7px 10px;
+        min-width:96px;
+        padding:8px 12px;
         border:none;
         border-radius:8px;
         color:white;
         cursor:pointer;
-        font-weight:600;
+        font-weight:700;
         transition:background .2s ease, transform .2s ease;
-        }
+      }
 
-      .animation-toggle:hover{
-        transform:translateY(-1px);
-        }
+      .animation-toggle:hover{ transform:translateY(-1px); }
+      .animation-toggle:focus{ outline:none; box-shadow:none; }
+      .animation-toggle:focus-visible{ outline:2px solid #7dd3fc; outline-offset:2px; }
+      .animation-toggle.play{ background:#16a34a; }
+      .animation-toggle.pause{ background:#f59e0b; }
 
-      .animation-toggle:focus{
-        outline:none;
-        box-shadow:none;
-        }
-
-      .animation-toggle.play{
-        background:#16a34a;
-        }
-
-      .animation-toggle.pause{
-        background:#f59e0b;
-        }
-
-      .checkbox-control{
+      .settings-toggles{
         display:flex;
         flex-direction:column;
-        gap:6px;
-        align-items:flex-start;
-        }
+        gap:10px;
+        padding-left:22px;
+        border-left:1px solid #2d4057;
+      }
+
+      .settings-switch{
+        position:relative;
+        display:flex;
+        align-items:center;
+        gap:10px;
+        font-size:15px;
+        font-weight:600;
+        color:#e2e8f0;
+        cursor:pointer;
+        white-space:nowrap;
+      }
+
+      .settings-switch input{ position:absolute; width:1px; height:1px; opacity:0; }
+
+      .settings-switch-track{
+        position:relative;
+        flex:0 0 auto;
+        width:38px;
+        height:21px;
+        box-sizing:border-box;
+        border:1px solid #607087;
+        border-radius:999px;
+        background:#273244;
+        transition:background .18s ease, border-color .18s ease;
+      }
+
+      .settings-switch-track::after{
+        content:'';
+        position:absolute;
+        top:3px;
+        left:3px;
+        width:13px;
+        height:13px;
+        border-radius:50%;
+        background:#dbe4f1;
+        transition:transform .18s ease;
+      }
+
+      .settings-switch input:checked + .settings-switch-track{ border-color:#14b8dc; background:#087b9c; }
+      .settings-switch input:checked + .settings-switch-track::after{ transform:translateX(17px); }
+      .settings-switch input:focus-visible + .settings-switch-track{ outline:2px solid #7dd3fc; outline-offset:2px; }
+
+      .industrial-guide{ width:100%; padding:16px 20px 18px; }
+
+      .industrial-guide h2{
+        margin:0 0 14px;
+        color:#f8fafc;
+        font-size:20px;
+        font-weight:700;
+        letter-spacing:0;
+      }
+
+      .guide-list{
+        display:grid;
+        grid-template-columns:190px minmax(0,1fr);
+        align-items:center;
+        gap:10px 16px;
+        margin:0;
+      }
+
+      .guide-list dt{ display:flex; align-items:center; justify-content:flex-end; gap:6px; margin:0; }
+      .guide-list dd{ margin:0; font-size:16px; color:#cbd5e1; }
+
+      .guide-list kbd{
+        display:inline-flex;
+        align-items:center;
+        justify-content:center;
+        min-width:30px;
+        height:28px;
+        padding:0 8px;
+        box-sizing:border-box;
+        border:1px solid #64748b;
+        border-bottom-width:3px;
+        border-radius:6px;
+        background:#1e293b;
+        color:#f8fafc;
+        font:700 14px Arial, sans-serif;
+      }
+
+      .guide-list .guide-wide-key{ min-width:96px; }
+      .guide-or{ color:#94a3b8; font-size:14px; margin-left:4px; }
+
+      .guide-action{
+        padding:4px 10px;
+        border:1px dashed #64748b;
+        border-radius:6px;
+        color:#f8fafc;
+        font-size:14px;
+        font-weight:700;
+      }
+
+      .guide-fact{
+        margin:16px 0 0;
+        padding:10px 14px;
+        border-radius:8px;
+        background:rgba(56,189,248,.1);
+        border:1px solid rgba(56,189,248,.35);
+        color:#cbd5e1;
+        font-size:16px;
+      }
+
+      .guide-fact strong{ margin-left:8px; color:#7dd3fc; font-size:18px; }
 
       .ascan-container{
         position:relative;
